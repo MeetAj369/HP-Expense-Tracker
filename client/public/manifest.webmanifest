@@ -1,7 +1,7 @@
 {
   "name": "HP Personal Expense Tracker",
   "short_name": "HP Tracker",
-  "description": "Smart MERN & Offline-First Personal Finance Operating System — understand your money in seconds.",
+  "description": "Smart personal finance tracker for daily expenses, multi-wallet balances, budgets, and cashflow insights.",
   "id": "./",
   "start_url": "./",
   "scope": "./",

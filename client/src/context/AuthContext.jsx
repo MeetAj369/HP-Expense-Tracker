@@ -126,13 +126,6 @@ export function AuthProvider({ children }) {
     return res.data.user;
   };
 
-  const demoLogin = async () => {
-    const res = await apiFetch('/api/auth/demo', { method: 'POST' });
-    setStoredToken(res.data.token);
-    applyUserState(res.data.user);
-    return res.data.user;
-  };
-
   const logout = () => {
     setStoredToken('');
     setUser(null);
@@ -166,7 +159,6 @@ export function AuthProvider({ children }) {
         promptPwaInstall,
         login,
         register,
-        demoLogin,
         logout,
         refreshUser,
       }}

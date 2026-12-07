@@ -12,7 +12,7 @@ import { apiFetch, downloadExportFile } from '../utils/api';
 import { CURRENCY_OPTIONS } from '../utils/format';
 
 export default function SettingsPage() {
-  const { user, setUser, dbInfo, canInstallPwa, promptPwaInstall, pendingOfflineCount, syncOfflineQueue, logout } = useAuth();
+  const { user, setUser, canInstallPwa, promptPwaInstall, pendingOfflineCount, syncOfflineQueue, logout } = useAuth();
   const { themePreference, setThemePreference } = useTheme();
   const toast = useToast();
 
@@ -212,9 +212,9 @@ export default function SettingsPage() {
   return (
     <div className="space-y-6 max-w-3xl mx-auto">
       <div>
-        <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-zinc-900 dark:text-zinc-50">Settings &amp; Brand Studio</h1>
+        <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-zinc-900 dark:text-zinc-50">Settings &amp; Preferences</h1>
         <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400">
-          Budget, multi-currency, system/manual dark theme, custom adaptive logo, PWA &amp; data backup.
+          Manage budgets, currency, appearance, brand logo, reminders, and data backups.
         </p>
       </div>
 
@@ -465,22 +465,22 @@ export default function SettingsPage() {
 
         {showReliability && (
           <div className="p-3.5 rounded-2xl bg-zinc-50 dark:bg-zinc-900 text-xs text-zinc-600 dark:text-zinc-400 space-y-1.5 leading-relaxed">
-            <p>Browsers limit exact background wakeups when a PWA is fully closed. Here is how HP Tracker handles reminders:</p>
+            <p>Browsers limit exact background wakeups when a tab is closed. Here is how reminders work:</p>
             <ul className="list-disc pl-4 space-y-1">
-              <li>If open or installed as a PWA, we show a browser notification at your chosen time.</li>
-              <li>Whenever you open the app past your reminder time with ₹0 recorded today, a smart banner reminds you right at the top of Dashboard.</li>
+              <li>When open or installed on your device, you receive a notification at your scheduled time.</li>
+              <li>Whenever you open the app past your reminder time with ₹0 recorded today, a quick reminder banner appears on your Dashboard.</li>
             </ul>
           </div>
         )}
       </section>
 
-      {/* PWA, Backup & CSV Migration */}
+      {/* App & Data Backup */}
       <section className="rounded-3xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800 p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-500">PWA, Database &amp; Backup</h2>
+            <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-500">App &amp; Data Backup</h2>
             <p className="text-xs text-zinc-400 mt-0.5">
-              Engine: <span className="font-semibold text-zinc-600 dark:text-zinc-300">{dbInfo?.note || 'MongoDB Connected'}</span>
+              Export your financial records or import existing statements anytime.
             </p>
           </div>
           {canInstallPwa && (
@@ -489,7 +489,7 @@ export default function SettingsPage() {
               onClick={promptPwaInstall}
               className="px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold"
             >
-              Install App (PWA)
+              Install App
             </button>
           )}
         </div>
@@ -525,12 +525,12 @@ export default function SettingsPage() {
             <input type="file" accept=".json" className="hidden" onChange={handleImportFile('json')} />
           </label>
           <label className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl border border-zinc-200 dark:border-zinc-800 text-xs font-semibold cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-900">
-            <Upload className="w-3.5 h-3.5" /> Import CSV / v1
+            <Upload className="w-3.5 h-3.5" /> Import CSV
             <input type="file" accept=".csv" className="hidden" onChange={handleImportFile('csv')} />
           </label>
         </div>
         <p className="text-[11px] text-zinc-400">
-          JSON exports your entire workspace. CSV Import supports both full exports and legacy V1 <code>data.csv</code> files.
+          JSON exports your complete account data. CSV import supports standard transaction spreadsheets.
         </p>
       </section>
 
@@ -593,13 +593,13 @@ export default function SettingsPage() {
 
       <div className="text-center text-xs text-zinc-400 pb-4 flex items-center justify-center gap-1.5">
         <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-        <span>HP Personal Expense Tracker &bull; MERN + PWA v3.0 &bull; Built by Meet Chauhan</span>
+        <span>HP Personal Expense Tracker</span>
       </div>
 
       <ConfirmModal
         open={resetConfirmOpen}
         title="Delete all financial data?"
-        message="This permanently removes all transactions, budgets, recurring rules, and savings goals from your MongoDB workspace. Export JSON backup first if needed."
+        message="This permanently removes all transactions, budgets, recurring rules, and savings goals from your account. Export a JSON backup first if needed."
         confirmLabel="Yes, Delete All"
         loading={saving}
         onConfirm={handleResetAllData}

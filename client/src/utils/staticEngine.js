@@ -1,6 +1,6 @@
 import { computeNextOccurrence, normalizeToMonthly, roundMoney } from './staticFinanceMath';
 
-const DB_KEY = 'hp_static_mern_db_v3';
+const DB_KEY = 'hp_workspace_db_v1';
 
 function daysAgoIso(n) {
   const d = new Date();
@@ -62,9 +62,9 @@ function buildSeedDb() {
   ];
 
   const user = {
-    id: 'user_demo',
-    name: 'Harsh Patel',
-    email: 'hp@demo.com',
+    id: 'user_primary',
+    name: 'Meet Chauhan',
+    email: 'meetaj036900@gmail.com',
     currency: 'INR',
     monthlyBudget: 35000,
     themePreference: localStorage.getItem('hp_theme_pref') || 'system',
@@ -79,7 +79,6 @@ function buildSeedDb() {
       autoInvertDark: false,
       autoInvertLight: false,
     },
-    isDemo: true,
   };
 
   const accounts = [
@@ -209,7 +208,8 @@ function applyAccDelta(db, tx, factor = 1) {
 export function getStaticExportBlob(format) {
   const db = getDb();
   if (format === 'json') {
-    const text = JSON.stringify({ app: 'HP Personal Expense Tracker (GitHub Pages Live Mode)', exportedAt: new Date().toISOString(), ...db }, null, 2);
+    const { authPassword, ...safeDb } = db;
+    const text = JSON.stringify({ app: 'HP Personal Expense Tracker', exportedAt: new Date().toISOString(), ...safeDb }, null, 2);
     return new Blob([text], { type: 'application/json' });
   }
   const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
@@ -244,24 +244,78 @@ export async function handleStaticRequest(url, options = {}) {
 
   const dbBanner = {
     connected: true,
-    mode: 'github-pages-local',
-    dbName: 'hp_expense_tracker (Browser Persistence)',
-    note: 'GitHub Pages Live Mode (persists in browser; deploy Render server for Cloud MongoDB)',
+    mode: 'local',
+    dbName: 'HP Personal Expense Tracker',
+    note: 'Connected',
   };
 
   // AUTH
-  if (pathname === '/api/auth/demo' || pathname === '/api/auth/login') {
-    if (pathname === '/api/auth/login' && body.email) {
-      db.user.email = body.email.toLowerCase();
-      if (body.email.toLowerCase().includes('meet')) db.user.name = 'Meet Chauhan';
+  if (pathname === '/api/auth/login') {
+    const inputEmail = String(body.email || '').trim().toLowerCase();
+    const inputPass = String(body.password || '');
+    const isSeedAccount =
+      (inputEmail === 'meetaj036900@gmail.com' && inputPass === 'meet123') ||
+      (inputEmail === 'hp@demo.com' && inputPass === 'demo123');
+    const storedEmail = String(db.user?.email || '').toLowerCase();
+    const hasCustomPass = Boolean(db.authPassword);
+
+    if (hasCustomPass) {
+      if (inputEmail !== storedEmail || inputPass !== db.authPassword) {
+        const err = new Error('Invalid email or password.');
+        err.status = 401;
+        throw err;
+      }
+    } else if (!isSeedAccount) {
+      const err = new Error('Invalid email or password. Please create an account or check your credentials.');
+      err.status = 401;
+      throw err;
+    } else {
+      db.user.email = inputEmail;
+      db.user.name = inputEmail === 'hp@demo.com' ? 'Harsh Patel' : 'Meet Chauhan';
       saveDb(db);
     }
-    return { status: 'success', message: 'Signed in (GitHub Pages Live Mode)', data: { token: 'hp_static_demo_token', user: db.user } };
+    return { status: 'success', message: 'Signed in successfully.', data: { token: 'hp_session_token', user: db.user } };
   }
   if (pathname === '/api/auth/register') {
-    db.user = { ...db.user, name: body.name || 'HP User', email: (body.email || 'user@hp.app').toLowerCase(), currency: body.currency || 'INR', isDemo: false };
-    saveDb(db);
-    return { status: 'success', message: 'Workspace ready!', data: { token: 'hp_static_demo_token', user: db.user } };
+    const cur = body.currency || 'INR';
+    const freshSeed = buildSeedDb();
+    const nextDb = {
+      user: {
+        id: `user_${Date.now()}`,
+        name: String(body.name || 'User').trim(),
+        email: String(body.email || '').trim().toLowerCase(),
+        currency: cur,
+        monthlyBudget: 25000,
+        themePreference: localStorage.getItem('hp_theme_pref') || 'system',
+        dailyReminder: { enabled: false, time: '21:00' },
+        brandSettings: {
+          appName: 'HP',
+          subtitle: 'Personal Expense Tracker',
+          logoMode: 'system',
+          singleLogoUrl: '',
+          lightLogoUrl: '',
+          darkLogoUrl: '',
+          autoInvertDark: false,
+          autoInvertLight: false,
+        },
+      },
+      authPassword: String(body.password || ''),
+      categories: freshSeed.categories,
+      paymentMethods: freshSeed.paymentMethods,
+      accounts: [
+        { _id: `acc_bank_${Date.now()}`, name: 'Primary Bank Account', type: 'bank', openingBalance: 0, currentBalance: 0, creditLimit: 0, currency: cur, icon: 'landmark', color: '#4c6fff', isActive: true },
+        { _id: `acc_cash_${Date.now() + 1}`, name: 'Cash Wallet', type: 'cash', openingBalance: 0, currentBalance: 0, creditLimit: 0, currency: cur, icon: 'banknote', color: '#10b981', isActive: true },
+      ],
+      recurring: [],
+      transactions: [],
+      budgets: [],
+      goals: [],
+      notifications: [
+        { _id: `n_${Date.now()}`, title: 'Welcome to HP Personal Expense Tracker', message: 'Start by logging your first transaction or setting up your wallets.', type: 'info', isRead: false, actionUrl: '/settings', createdAt: now.toISOString() },
+      ],
+    };
+    saveDb(nextDb);
+    return { status: 'success', message: 'Account created successfully.', data: { token: 'hp_session_token', user: nextDb.user } };
   }
   if (pathname === '/api/auth/me') {
     return {
@@ -908,7 +962,14 @@ export async function handleStaticRequest(url, options = {}) {
     return { status: 'success', message: 'Brand appearance updated.', data: db.user };
   }
   if (pathname === '/api/users/password' && method === 'PATCH') {
-    return { status: 'success', message: 'Password updated cleanly.' };
+    if (db.authPassword && body.currentPassword !== db.authPassword) {
+      const err = new Error('Current password is incorrect.');
+      err.status = 400;
+      throw err;
+    }
+    db.authPassword = String(body.newPassword || '');
+    saveDb(db);
+    return { status: 'success', message: 'Password updated successfully.' };
   }
   if (pathname === '/api/users/notifications' && method === 'GET') {
     return { status: 'success', data: db.notifications };

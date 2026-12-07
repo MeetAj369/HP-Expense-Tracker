@@ -94,23 +94,6 @@ router.post('/login', async (req, res, next) => {
   }
 });
 
-router.post('/demo', async (req, res, next) => {
-  try {
-    const demoUser = await User.findOne({ email: 'hp@demo.com' });
-    if (!demoUser) {
-      return res.status(404).json({ status: 'error', message: 'Demo workspace is unavailable.' });
-    }
-    const token = signToken(demoUser._id);
-    return res.json({
-      status: 'success',
-      message: 'Signed in to Demo Workspace.',
-      data: { token, user: demoUser.toSafeJSON() },
-    });
-  } catch (err) {
-    return next(err);
-  }
-});
-
 router.get('/me', requireAuth, async (req, res, next) => {
   try {
     const unreadNotifications = await Notification.countDocuments({ userId: req.userId, isRead: false });

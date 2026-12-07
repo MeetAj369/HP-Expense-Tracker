@@ -28,7 +28,7 @@ const PRIMARY_NAV = [
 const SECONDARY_NAV = [
   { to: '/categories', label: 'Categories', icon: Tag },
   { to: '/payment-methods', label: 'Payment Methods', icon: CreditCard },
-  { to: '/settings', label: 'Settings & Brand', icon: Settings },
+  { to: '/settings', label: 'Settings', icon: Settings },
 ];
 
 export default function AppShell({ children }) {
@@ -173,7 +173,7 @@ export default function AppShell({ children }) {
 
           {!collapsed && (
             <div className="px-3 pt-4 pb-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
-              System & Brand
+              Preferences
             </div>
           )}
           {SECONDARY_NAV.map((item) => {
@@ -481,7 +481,7 @@ export default function AppShell({ children }) {
                   className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-semibold"
                 >
                   <Download className="w-4 h-4" />
-                  Install PWA App
+                  Install App
                 </button>
               )}
               <button

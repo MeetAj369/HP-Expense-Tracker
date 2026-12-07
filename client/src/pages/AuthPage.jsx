@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Sparkles, Eye, EyeOff, ArrowRight, ShieldCheck, Smartphone, WifiOff, Sun, Moon, Monitor } from 'lucide-react';
+import { Eye, EyeOff, ArrowRight, ShieldCheck, Zap, Wallet, TrendingUp, Sun, Moon, Monitor } from 'lucide-react';
 import BrandLogo from '../components/BrandLogo';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -16,7 +16,7 @@ export default function AuthPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
-  const { login, register, demoLogin } = useAuth();
+  const { login, register } = useAuth();
   const { themePreference, setThemePreference } = useTheme();
   const toast = useToast();
   const navigate = useNavigate();
@@ -31,25 +31,11 @@ export default function AuthPage() {
         toast.success('Welcome back!');
       } else {
         await register({ name, email, password, currency });
-        toast.success('Workspace created!');
+        toast.success('Account created successfully');
       }
       navigate('/');
     } catch (err) {
       setError(err.message || 'Authentication failed.');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleDemo = async () => {
-    setError('');
-    setSubmitting(true);
-    try {
-      await demoLogin();
-      toast.success('Entered Live Demo Workspace');
-      navigate('/');
-    } catch (err) {
-      setError(err.message || 'Demo login failed.');
     } finally {
       setSubmitting(false);
     }
@@ -91,21 +77,21 @@ export default function AuthPage() {
           {/* Left Hero Pitch */}
           <div className="lg:col-span-6 space-y-6">
             <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-xs font-semibold border border-emerald-500/20">
-              <Sparkles className="w-3.5 h-3.5" />
-              MERN Stack + Installable Offline PWA
+              <ShieldCheck className="w-3.5 h-3.5" />
+              Personal Finance &amp; Cashflow Suite
             </div>
             <h1 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight leading-tight">
               Understand your money <span className="text-emerald-600 dark:text-emerald-400">in seconds</span>.
             </h1>
             <p className="text-zinc-600 dark:text-zinc-400 text-sm sm:text-base leading-relaxed">
-              Log expenses in one line, track multi-wallet balances, plan fixed SIPs &amp; subscriptions with 1-tap recording, split bills with friends, and inspect live Financial Health analytics across every device.
+              Log expenses in one line, track multi-wallet balances, plan recurring bills &amp; subscriptions, split expenses with friends, and monitor your financial health in real time.
             </p>
 
             <div className="grid sm:grid-cols-3 gap-3 pt-2">
               {[
-                { icon: Smartphone, title: 'PWA Ready', desc: 'Install on Android, iOS & Desktop' },
-                { icon: WifiOff, title: 'Offline Sync', desc: 'Logs queue safely & auto-sync' },
-                { icon: ShieldCheck, title: 'MongoDB Auth', desc: 'Real atomic wallet balances' },
+                { icon: Zap, title: 'Instant Entry', desc: 'Log expenses in seconds with smart parsing' },
+                { icon: Wallet, title: 'Multi-Wallet', desc: 'Banks, UPI, cards & cash unified cleanly' },
+                { icon: TrendingUp, title: 'Smart Insights', desc: 'Budgets, cashflow forecasts & annual reports' },
               ].map((feat) => {
                 const FIcon = feat.icon;
                 return (
@@ -163,7 +149,7 @@ export default function AuthPage() {
                       required
                       value={name}
                       onChange={(e) => setName(e.target.value)}
-                      placeholder="e.g. Meet Chauhan"
+                      placeholder="Enter your full name"
                       className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
                     />
                   </div>
@@ -176,7 +162,7 @@ export default function AuthPage() {
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="you@example.com"
+                    placeholder="name@example.com"
                     className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   />
                 </div>
@@ -223,31 +209,10 @@ export default function AuthPage() {
                   disabled={submitting}
                   className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-sm shadow-emerald-600/20 transition disabled:opacity-60"
                 >
-                  <span>{submitting ? 'Please wait...' : mode === 'login' ? 'Sign In to Workspace' : 'Create Free Workspace'}</span>
+                  <span>{submitting ? 'Please wait...' : mode === 'login' ? 'Sign In' : 'Create Account'}</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </form>
-
-              <div className="my-5 flex items-center gap-3 text-xs text-zinc-400">
-                <div className="flex-1 h-px bg-zinc-200 dark:bg-zinc-800" />
-                <span>or explore immediately</span>
-                <div className="flex-1 h-px bg-zinc-200 dark:bg-zinc-800" />
-              </div>
-
-              <button
-                type="button"
-                disabled={submitting}
-                onClick={handleDemo}
-                className="w-full py-2.5 rounded-xl border border-emerald-600/30 bg-emerald-500/5 hover:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-semibold text-sm transition flex items-center justify-center gap-2"
-              >
-                <Sparkles className="w-4 h-4" />
-                Instant 1-Click Live Demo (Harsh Patel)
-              </button>
-
-              <div className="mt-4 text-[11px] text-center text-zinc-400 leading-relaxed">
-                Pre-seeded accounts: <span className="font-medium text-zinc-500 dark:text-zinc-300">hp@demo.com / demo123</span> &bull;{' '}
-                <span className="font-medium text-zinc-500 dark:text-zinc-300">meetaj036900@gmail.com / meet123</span>
-              </div>
             </div>
           </div>
         </div>
