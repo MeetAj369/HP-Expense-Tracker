@@ -123,25 +123,25 @@ export default function AnalyticsPage() {
           <>
             {/* KPIs */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-              <div className="p-4 rounded-2xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800">
-                <div className="text-xs text-zinc-500">Income ({data.period})</div>
-                <div className="font-display font-bold text-2xl text-emerald-600 dark:text-emerald-400 tabular-nums mt-1">
+              <div className="min-w-0 p-3.5 sm:p-4 rounded-2xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800">
+                <div className="text-xs text-zinc-500 truncate">Income ({data.period})</div>
+                <div className="font-display font-bold text-lg sm:text-2xl text-emerald-600 dark:text-emerald-400 tabular-nums mt-1 truncate">
                   {formatMoney(data.totalIncome, currency)}
                 </div>
               </div>
-              <div className="p-4 rounded-2xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800">
-                <div className="text-xs text-zinc-500">Expense ({data.period})</div>
-                <div className="font-display font-bold text-2xl text-rose-600 dark:text-rose-400 tabular-nums mt-1">
+              <div className="min-w-0 p-3.5 sm:p-4 rounded-2xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800">
+                <div className="text-xs text-zinc-500 truncate">Expense ({data.period})</div>
+                <div className="font-display font-bold text-lg sm:text-2xl text-rose-600 dark:text-rose-400 tabular-nums mt-1 truncate">
                   {formatMoney(data.totalExpense, currency)}
                 </div>
               </div>
-              <div className="p-4 rounded-2xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800">
-                <div className="text-xs text-zinc-500">Savings Rate</div>
-                <div className="font-display font-bold text-2xl tabular-nums mt-1">{data.savingsRate}%</div>
+              <div className="min-w-0 p-3.5 sm:p-4 rounded-2xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800">
+                <div className="text-xs text-zinc-500 truncate">Savings Rate</div>
+                <div className="font-display font-bold text-lg sm:text-2xl tabular-nums mt-1 truncate">{data.savingsRate}%</div>
               </div>
-              <div className="p-4 rounded-2xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800">
-                <div className="text-xs text-zinc-500">Avg Active Day</div>
-                <div className="font-display font-bold text-2xl tabular-nums mt-1">{formatMoney(data.dailyAvg, currency)}</div>
+              <div className="min-w-0 p-3.5 sm:p-4 rounded-2xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800">
+                <div className="text-xs text-zinc-500 truncate">Avg Active Day</div>
+                <div className="font-display font-bold text-lg sm:text-2xl tabular-nums mt-1 truncate">{formatMoney(data.dailyAvg, currency)}</div>
               </div>
             </div>
 

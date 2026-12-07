@@ -203,12 +203,12 @@ export default function HistoryPage() {
 
       {/* Expandable Inline Filters */}
       {showFilters && (
-        <div className="p-4 rounded-3xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800 grid grid-cols-2 sm:grid-cols-3 gap-3">
+        <div className="p-4 rounded-3xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800 grid grid-cols-1 min-[420px]:grid-cols-2 sm:grid-cols-3 gap-3">
           <select
             value={type}
             onChange={(e) => setType(e.target.value)}
             aria-label="Type"
-            className="px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs font-medium"
+            className="w-full min-w-0 px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs font-medium"
           >
             <option value="">All types</option>
             <option value="expense">Expenses</option>
@@ -220,7 +220,7 @@ export default function HistoryPage() {
             value={categoryId}
             onChange={(e) => setCategoryId(e.target.value)}
             aria-label="Category"
-            className="px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs font-medium"
+            className="w-full min-w-0 px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs font-medium"
           >
             <option value="">All categories</option>
             {categories.map((c) => (
@@ -232,7 +232,7 @@ export default function HistoryPage() {
             value={paymentMethodId}
             onChange={(e) => setPaymentMethodId(e.target.value)}
             aria-label="Payment method"
-            className="px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs font-medium"
+            className="w-full min-w-0 px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs font-medium"
           >
             <option value="">All methods</option>
             {paymentMethods.map((pm) => (
@@ -244,7 +244,7 @@ export default function HistoryPage() {
             value={accountId}
             onChange={(e) => setAccountId(e.target.value)}
             aria-label="Account"
-            className="px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs font-medium"
+            className="w-full min-w-0 px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs font-medium"
           >
             <option value="">All wallets</option>
             {accounts.map((a) => (
@@ -257,7 +257,7 @@ export default function HistoryPage() {
             value={dateFrom}
             onChange={(e) => setDateFrom(e.target.value)}
             aria-label="From"
-            className="px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs font-medium"
+            className="w-full min-w-0 px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs font-medium"
           />
 
           <input
@@ -265,10 +265,10 @@ export default function HistoryPage() {
             value={dateTo}
             onChange={(e) => setDateTo(e.target.value)}
             aria-label="To"
-            className="px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs font-medium"
+            className="w-full min-w-0 px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs font-medium"
           />
 
-          <div className="col-span-2 sm:col-span-3 flex items-center justify-between pt-1">
+          <div className="col-span-1 min-[420px]:col-span-2 sm:col-span-3 flex items-center justify-between pt-1">
             <label className="inline-flex items-center gap-2 text-xs font-medium text-zinc-600 dark:text-zinc-300 cursor-pointer">
               <input
                 type="checkbox"

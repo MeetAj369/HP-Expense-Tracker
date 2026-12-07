@@ -1,0 +1,68 @@
+import { useEffect, useState } from 'react';
+import { Monitor, Smartphone, Tablet } from 'lucide-react';
+
+/**
+ * Detects whether the active session is running on Mobile, Tablet, or Desktop
+ * using both User-Agent/touch hints and live viewport dimensions.
+ */
+export function detectDeviceType() {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') {
+    return 'desktop';
+  }
+
+  const ua = navigator.userAgent || '';
+  const width = window.innerWidth || document.documentElement?.clientWidth || 1024;
+  const maxTouch = navigator.maxTouchPoints || 0;
+
+  // Explicit mobile phone user-agents
+  if (/iphone|ipod|windows phone|iemobile|blackberry|opera mini|mobile/i.test(ua) && !/ipad/i.test(ua)) {
+    return 'mobile';
+  }
+  if (/android/i.test(ua) && /mobile/i.test(ua)) {
+    return 'mobile';
+  }
+
+  // Tablets (iPad, iPadOS masquerading as Macintosh with touch, Android tablets)
+  if (/ipad|tablet|playbook|silk/i.test(ua) || (/android/i.test(ua) && !/mobile/i.test(ua))) {
+    return 'tablet';
+  }
+  if (/macintosh/i.test(ua) && maxTouch > 1) {
+    return width < 768 ? 'mobile' : 'tablet';
+  }
+
+  // Responsive viewport fallback (e.g. narrow screens or mobile DevTools testing)
+  if (width < 768) {
+    return 'mobile';
+  }
+  if (width < 1024 && maxTouch > 0) {
+    return 'tablet';
+  }
+
+  return 'desktop';
+}
+
+export function getSystemIcon(deviceType) {
+  if (deviceType === 'mobile') return Smartphone;
+  if (deviceType === 'tablet') return Tablet;
+  return Monitor;
+}
+
+export function useDeviceType() {
+  const [deviceType, setDeviceType] = useState(detectDeviceType);
+
+  useEffect(() => {
+    const update = () => {
+      const next = detectDeviceType();
+      setDeviceType((prev) => (prev === next ? prev : next));
+    };
+
+    window.addEventListener('resize', update, { passive: true });
+    window.addEventListener('orientationchange', update, { passive: true });
+    return () => {
+      window.removeEventListener('resize', update);
+      window.removeEventListener('orientationchange', update);
+    };
+  }, []);
+
+  return deviceType;
+}

@@ -10,6 +10,34 @@ if ('serviceWorker' in navigator) {
   });
 }
 
+// Lock pinch-to-zoom and Safari multi-touch gestures inside iOS/Android PWAs
+if (typeof document !== 'undefined') {
+  const preventGesture = (e) => e.preventDefault();
+  document.addEventListener('gesturestart', preventGesture, { passive: false });
+  document.addEventListener('gesturechange', preventGesture, { passive: false });
+  document.addEventListener('gestureend', preventGesture, { passive: false });
+
+  document.addEventListener(
+    'touchstart',
+    (e) => {
+      if (e.touches && e.touches.length > 1) {
+        e.preventDefault();
+      }
+    },
+    { passive: false }
+  );
+
+  document.addEventListener(
+    'touchmove',
+    (e) => {
+      if (e.touches && e.touches.length > 1) {
+        e.preventDefault();
+      }
+    },
+    { passive: false }
+  );
+}
+
 createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <App />

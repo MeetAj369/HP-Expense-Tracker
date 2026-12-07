@@ -220,66 +220,66 @@ export default function DashboardPage() {
             </div>
 
             {/* 4 Key Fintech Metric Tiles */}
-            <div className="lg:col-span-4 grid grid-cols-2 gap-3.5">
-              <div className="rounded-3xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800 p-4 flex flex-col justify-between">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">Total Balance</span>
-                  <div className="w-8 h-8 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+            <div className="lg:col-span-4 grid grid-cols-2 gap-3.5 min-w-0">
+              <div className="min-w-0 rounded-3xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800 p-3.5 sm:p-4 flex flex-col justify-between">
+                <div className="flex items-center justify-between gap-1.5">
+                  <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400 truncate">Total Balance</span>
+                  <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
                     <Wallet className="w-4 h-4" />
                   </div>
                 </div>
-                <div className="mt-3">
-                  <div className="font-display font-bold text-xl tabular-nums">
+                <div className="mt-3 min-w-0">
+                  <div className="font-display font-bold text-base min-[380px]:text-lg sm:text-xl tabular-nums truncate">
                     {formatMoney(data?.totalAccountBalance || 0, currency)}
                   </div>
-                  <Link to="/accounts" className="text-[11px] text-indigo-600 dark:text-indigo-400 font-medium hover:underline">
+                  <Link to="/accounts" className="text-[11px] text-indigo-600 dark:text-indigo-400 font-medium hover:underline truncate block">
                     {data?.accounts?.length || 0} active wallets &rarr;
                   </Link>
                 </div>
               </div>
 
-              <div className="rounded-3xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800 p-4 flex flex-col justify-between">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">Income</span>
-                  <div className="w-8 h-8 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+              <div className="min-w-0 rounded-3xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800 p-3.5 sm:p-4 flex flex-col justify-between">
+                <div className="flex items-center justify-between gap-1.5">
+                  <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400 truncate">Income</span>
+                  <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
                     <ArrowUpRight className="w-4 h-4" />
                   </div>
                 </div>
-                <div className="mt-3">
-                  <div className="font-display font-bold text-xl text-emerald-600 dark:text-emerald-400 tabular-nums">
+                <div className="mt-3 min-w-0">
+                  <div className="font-display font-bold text-base min-[380px]:text-lg sm:text-xl text-emerald-600 dark:text-emerald-400 tabular-nums truncate">
                     {formatMoney(data?.totalIncome || 0, currency)}
                   </div>
-                  <span className="text-[11px] text-zinc-400">Selected range</span>
+                  <span className="text-[11px] text-zinc-400 block truncate">Selected range</span>
                 </div>
               </div>
 
-              <div className="rounded-3xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800 p-4 flex flex-col justify-between">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">Period Spend</span>
-                  <div className="w-8 h-8 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center">
+              <div className="min-w-0 rounded-3xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800 p-3.5 sm:p-4 flex flex-col justify-between">
+                <div className="flex items-center justify-between gap-1.5">
+                  <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400 truncate">Period Spend</span>
+                  <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
                     <ArrowDownRight className="w-4 h-4" />
                   </div>
                 </div>
-                <div className="mt-3">
-                  <div className="font-display font-bold text-xl text-rose-600 dark:text-rose-400 tabular-nums">
+                <div className="mt-3 min-w-0">
+                  <div className="font-display font-bold text-base min-[380px]:text-lg sm:text-xl text-rose-600 dark:text-rose-400 tabular-nums truncate">
                     {formatMoney(data?.totalExpense || 0, currency)}
                   </div>
-                  <span className="text-[11px] text-zinc-400">Net {formatMoney(data?.netCashflow || 0, currency)}</span>
+                  <span className="text-[11px] text-zinc-400 block truncate">Net {formatMoney(data?.netCashflow || 0, currency)}</span>
                 </div>
               </div>
 
-              <div className="rounded-3xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800 p-4 flex flex-col justify-between">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">Safe / Day</span>
-                  <div className="w-8 h-8 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+              <div className="min-w-0 rounded-3xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800 p-3.5 sm:p-4 flex flex-col justify-between">
+                <div className="flex items-center justify-between gap-1.5">
+                  <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400 truncate">Safe / Day</span>
+                  <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
                     <Sparkles className="w-4 h-4" />
                   </div>
                 </div>
-                <div className="mt-3">
-                  <div className="font-display font-bold text-xl tabular-nums">
+                <div className="mt-3 min-w-0">
+                  <div className="font-display font-bold text-base min-[380px]:text-lg sm:text-xl tabular-nums truncate">
                     {formatMoney(data?.healthPulse?.safeToSpendDaily || 0, currency)}
                   </div>
-                  <span className="text-[11px] text-zinc-400">{data?.healthPulse?.remainingDays || 0} days left</span>
+                  <span className="text-[11px] text-zinc-400 block truncate">{data?.healthPulse?.remainingDays || 0} days left</span>
                 </div>
               </div>
             </div>
@@ -330,7 +330,7 @@ export default function DashboardPage() {
           {/* Upcoming Payments (1-Tap Record Flow) + Recent Transactions */}
           <div className="grid lg:grid-cols-12 gap-5">
             {/* Left Column: Upcoming Fixed + Smart Insights + Recent Expenses */}
-            <div className="lg:col-span-7 space-y-5">
+            <div className="lg:col-span-7 space-y-5 min-w-0">
               {data?.upcomingPayments?.length > 0 && (
                 <section>
                   <div className="flex items-center justify-between mb-2.5">
@@ -465,7 +465,7 @@ export default function DashboardPage() {
             </div>
 
             {/* Right Column: Charts, Smart Insights & Goals */}
-            <div className="lg:col-span-5 space-y-5">
+            <div className="lg:col-span-5 space-y-5 min-w-0">
               {/* Smart Money Insights */}
               {data?.smartInsights?.length > 0 && (
                 <div className="rounded-3xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800 p-4 space-y-2.5">

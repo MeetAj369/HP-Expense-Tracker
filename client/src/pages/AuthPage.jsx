@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Eye, EyeOff, ArrowRight, ShieldCheck, Zap, Wallet, TrendingUp, Sun, Moon, Monitor } from 'lucide-react';
+import { Eye, EyeOff, ArrowRight, ShieldCheck, Zap, Wallet, TrendingUp, Sun, Moon } from 'lucide-react';
 import BrandLogo from '../components/BrandLogo';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
+import { getSystemIcon, useDeviceType } from '../utils/device';
 
 export default function AuthPage() {
   const [mode, setMode] = useState('login');
@@ -18,6 +19,8 @@ export default function AuthPage() {
 
   const { login, register } = useAuth();
   const { themePreference, setThemePreference } = useTheme();
+  const deviceType = useDeviceType();
+  const SystemIcon = getSystemIcon(deviceType);
   const toast = useToast();
   const navigate = useNavigate();
 
@@ -42,15 +45,16 @@ export default function AuthPage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#fafafa] dark:bg-[#09090b] text-zinc-900 dark:text-zinc-100">
-      <div className="flex items-center justify-between px-5 sm:px-8 py-4 max-w-6xl w-full mx-auto">
-        <BrandLogo size={38} />
-        <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-zinc-200/70 dark:bg-zinc-800/80">
-          {[
-            { id: 'system', icon: Monitor, label: 'System' },
-            { id: 'light', icon: Sun, label: 'Light' },
-            { id: 'dark', icon: Moon, label: 'Dark' },
-          ].map((t) => {
+    <div className="min-h-[100dvh] flex flex-col bg-[#fafafa] dark:bg-[#09090b] text-zinc-900 dark:text-zinc-100 px-safe pb-safe">
+      <div className="pt-safe">
+        <div className="flex items-center justify-between gap-2 px-4 sm:px-8 py-3.5 sm:py-4 max-w-6xl w-full mx-auto">
+          <BrandLogo size={36} />
+          <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-zinc-200/70 dark:bg-zinc-800/80 shrink-0">
+            {[
+              { id: 'system', icon: SystemIcon, label: 'System' },
+              { id: 'light', icon: Sun, label: 'Light' },
+              { id: 'dark', icon: Moon, label: 'Dark' },
+            ].map((t) => {
             const Icon = t.icon;
             const active = themePreference === t.id;
             return (
@@ -67,12 +71,13 @@ export default function AuthPage() {
                 <Icon className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">{t.label}</span>
               </button>
-            );
-          })}
+              );
+            })}
+          </div>
         </div>
       </div>
 
-      <div className="flex-1 flex items-center justify-center px-4 py-8">
+      <div className="flex-1 flex items-center justify-center px-4 py-6 sm:py-8">
         <div className="w-full max-w-5xl grid lg:grid-cols-12 gap-8 items-center">
           {/* Left Hero Pitch */}
           <div className="lg:col-span-6 space-y-6">

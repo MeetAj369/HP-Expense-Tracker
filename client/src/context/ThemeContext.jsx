@@ -35,11 +35,11 @@ export function ThemeProvider({ children }) {
       root.classList.remove('dark');
     }
 
-    // Update theme-color meta tags smoothly for PWA chrome bar
+    // Update theme-color & iOS status bar seamlessly for standalone PWAs
     const metas = document.querySelectorAll('meta[name="theme-color"]');
     metas.forEach((m) => {
       if (!m.media) {
-        m.setAttribute('content', effectiveTheme === 'dark' ? '#09090b' : '#059669');
+        m.setAttribute('content', effectiveTheme === 'dark' ? '#09090b' : '#fafafa');
       }
     });
   }, [effectiveTheme]);

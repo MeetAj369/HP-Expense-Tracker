@@ -3,7 +3,7 @@ import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, History, Plus, Repeat, BarChart3, Wallet,
   PieChart, Target, FileText, Tag, CreditCard, Settings,
-  Bell, Search, Sun, Moon, Monitor, LogOut, Menu, X,
+  Bell, Search, Sun, Moon, LogOut, Menu, X,
   WifiOff, RefreshCw, Download, ChevronLeft, ChevronRight, Tv, Sparkles
 } from 'lucide-react';
 import BrandLogo from './BrandLogo';
@@ -11,6 +11,7 @@ import CommandPalette from './CommandPalette';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { apiFetch } from '../utils/api';
+import { getSystemIcon, useDeviceType } from '../utils/device';
 
 const PRIMARY_NAV = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
@@ -44,6 +45,8 @@ export default function AppShell({ children }) {
     promptPwaInstall,
   } = useAuth();
   const { themePreference, setThemePreference } = useTheme();
+  const deviceType = useDeviceType();
+  const SystemIcon = getSystemIcon(deviceType);
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -107,13 +110,13 @@ export default function AppShell({ children }) {
     }
   };
 
-  const ThemeIcon = themePreference === 'dark' ? Moon : themePreference === 'light' ? Sun : Monitor;
+  const ThemeIcon = themePreference === 'dark' ? Moon : themePreference === 'light' ? Sun : SystemIcon;
 
   return (
-    <div className="min-h-screen flex bg-[#fafafa] dark:bg-[#09090b] text-zinc-900 dark:text-zinc-100">
+    <div className="min-h-[100dvh] flex bg-[#fafafa] dark:bg-[#09090b] text-zinc-900 dark:text-zinc-100">
       {/* Desktop Sidebar */}
       <aside
-        className={`hidden lg:flex flex-col fixed inset-y-0 left-0 z-30 border-r border-zinc-200 dark:border-zinc-800/80 bg-white dark:bg-[#0e0e13] transition-all duration-200 ${
+        className={`hidden lg:flex flex-col fixed inset-y-0 left-0 z-30 border-r border-zinc-200 dark:border-zinc-800/80 bg-white dark:bg-[#0e0e13] transition-[width] duration-200 ${
           collapsed ? 'w-[76px]' : 'w-64'
         }`}
       >
@@ -234,11 +237,12 @@ export default function AppShell({ children }) {
       <div className={`flex-1 flex flex-col min-w-0 transition-[padding] duration-200 ${collapsed ? 'lg:pl-[76px]' : 'lg:pl-64'}`}>
         {/* Top Bar (Desktop + Compact Mobile Header) */}
         {!isFocusedEntry && (
-          <header className="sticky top-0 z-20 h-14 sm:h-16 border-b border-zinc-200/80 dark:border-zinc-800/80 bg-white/85 dark:bg-[#0e0e13]/85 backdrop-blur-md px-3 sm:px-4 lg:px-8 flex items-center justify-between gap-2 sm:gap-3">
-            <div className="flex items-center gap-2.5 min-w-0 flex-1">
-              <Link to="/" className="lg:hidden min-w-0 max-w-[140px] min-[380px]:max-w-[190px] sm:max-w-none overflow-hidden">
-                <BrandLogo brandSettings={user?.brandSettings} size={32} className="w-full" />
-              </Link>
+          <header className="sticky top-0 z-20 pt-safe border-b border-zinc-200/80 dark:border-zinc-800/80 bg-white/85 dark:bg-[#0e0e13]/85 backdrop-blur-md">
+            <div className="h-14 sm:h-16 px-3 sm:px-4 lg:px-8 px-safe flex items-center justify-between gap-1.5 sm:gap-3">
+              <div className="flex items-center gap-2 min-w-0 flex-1">
+                <Link to="/" className="lg:hidden min-w-0 max-w-[148px] min-[375px]:max-w-[185px] sm:max-w-none overflow-hidden">
+                  <BrandLogo brandSettings={user?.brandSettings} size={32} className="w-full" />
+                </Link>
 
               <button
                 type="button"
@@ -356,12 +360,13 @@ export default function AppShell({ children }) {
               >
                 <Menu className="w-4 h-4" />
               </button>
+              </div>
             </div>
           </header>
         )}
 
         {/* Main View */}
-        <main className={`flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-5 ${!isFocusedEntry ? 'pb-24 lg:pb-10' : ''}`}>
+        <main className={`flex-1 w-full max-w-6xl mx-auto px-3.5 sm:px-6 lg:px-8 py-4 sm:py-5 px-safe ${isFocusedEntry ? 'pt-safe pb-safe' : 'pb-dock-safe lg:pb-10'}`}>
           {children}
         </main>
       </div>
@@ -439,7 +444,7 @@ export default function AppShell({ children }) {
       {moreDrawerOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex justify-end bg-black/50 backdrop-blur-xs" onClick={() => setMoreDrawerOpen(false)}>
           <div
-            className="w-72 max-w-[85vw] h-full bg-white dark:bg-[#111116] border-l border-zinc-200 dark:border-zinc-800 p-4 flex flex-col justify-between overflow-y-auto"
+            className="w-72 max-w-[85vw] h-full bg-white dark:bg-[#111116] border-l border-zinc-200 dark:border-zinc-800 p-4 pt-safe pb-safe flex flex-col justify-between overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             <div>

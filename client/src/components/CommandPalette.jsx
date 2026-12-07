@@ -2,9 +2,10 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Search, Plus, LayoutDashboard, History, Repeat, BarChart3,
-  Wallet, PieChart, Target, FileText, Sun, Moon, Monitor, Sparkles, ArrowRight, X
+  Wallet, PieChart, Target, FileText, Sun, Moon, Sparkles, ArrowRight, X
 } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
+import { getSystemIcon, useDeviceType } from '../utils/device';
 
 const QUICK_ROUTES = [
   { label: 'Dashboard Overview', path: '/', icon: LayoutDashboard },
@@ -24,6 +25,8 @@ export default function CommandPalette({ open, onClose }) {
   const [query, setQuery] = useState('');
   const navigate = useNavigate();
   const { setThemePreference } = useTheme();
+  const deviceType = useDeviceType();
+  const SystemIcon = getSystemIcon(deviceType);
 
   useEffect(() => {
     if (!open) setQuery('');
@@ -110,7 +113,7 @@ export default function CommandPalette({ open, onClose }) {
             <span className="text-xs font-medium text-zinc-400">Theme</span>
             <div className="flex items-center gap-1">
               {[
-                { id: 'system', icon: Monitor, label: 'System' },
+                { id: 'system', icon: SystemIcon, label: 'System' },
                 { id: 'light', icon: Sun, label: 'Light' },
                 { id: 'dark', icon: Moon, label: 'Dark' },
               ].map((t) => {

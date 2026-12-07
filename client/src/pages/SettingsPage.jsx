@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import {
-  Sun, Moon, Monitor, Download, Upload, Shield, AlertTriangle,
+  Sun, Moon, Download, Upload, Shield, AlertTriangle,
   ChevronDown, Bell, Image as ImageIcon, CheckCircle2, RefreshCw, LogOut
 } from 'lucide-react';
 import BrandLogo from '../components/BrandLogo';
@@ -10,10 +10,13 @@ import { useTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
 import { apiFetch, downloadExportFile } from '../utils/api';
 import { CURRENCY_OPTIONS } from '../utils/format';
+import { getSystemIcon, useDeviceType } from '../utils/device';
 
 export default function SettingsPage() {
   const { user, setUser, canInstallPwa, promptPwaInstall, pendingOfflineCount, syncOfflineQueue, logout } = useAuth();
   const { themePreference, setThemePreference } = useTheme();
+  const deviceType = useDeviceType();
+  const SystemIcon = getSystemIcon(deviceType);
   const toast = useToast();
 
   // Budget & Currency & Profile
@@ -223,7 +226,7 @@ export default function SettingsPage() {
         <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-500">Appearance</h2>
         <div role="radiogroup" aria-label="Theme" className="grid grid-cols-3 gap-2">
           {[
-            { id: 'system', icon: Monitor, label: 'System' },
+            { id: 'system', icon: SystemIcon, label: 'System' },
             { id: 'light', icon: Sun, label: 'Light' },
             { id: 'dark', icon: Moon, label: 'Dark' },
           ].map((opt) => {

@@ -330,7 +330,7 @@ export default function AddTransactionPage() {
         <div>
           <label className="block text-xs font-semibold text-zinc-500 dark:text-zinc-400 mb-1.5">Amount</label>
           <div className="flex items-center gap-2 px-4 py-3 rounded-2xl bg-white dark:bg-zinc-900 border-2 border-emerald-500/70 focus-within:border-emerald-500 shadow-xs">
-            <span className="text-xl font-bold text-zinc-400">{currencyMeta.symbol}</span>
+            <span className="text-xl font-bold text-zinc-400 shrink-0">{currencyMeta.symbol}</span>
             <input
               ref={amountInputRef}
               type="number"
@@ -471,35 +471,37 @@ export default function AddTransactionPage() {
         {/* Date with Today / Yesterday Chips */}
         <div>
           <label className="block text-xs font-semibold text-zinc-500 dark:text-zinc-400 mb-1.5">Date</label>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
             <input
               type="date"
               value={transactionDate}
               onChange={(e) => setTransactionDate(e.target.value)}
-              className="flex-1 px-3.5 py-2.5 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              className="w-full sm:flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
             />
-            <button
-              type="button"
-              onClick={() => setTransactionDate(todayStr)}
-              className={`px-3 py-2.5 rounded-xl text-xs font-semibold transition ${
-                transactionDate === todayStr
-                  ? 'bg-emerald-600 text-white'
-                  : 'bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-300'
-              }`}
-            >
-              Today
-            </button>
-            <button
-              type="button"
-              onClick={() => setTransactionDate(yesterdayStr)}
-              className={`px-3 py-2.5 rounded-xl text-xs font-semibold transition ${
-                transactionDate === yesterdayStr
-                  ? 'bg-emerald-600 text-white'
-                  : 'bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-300'
-              }`}
-            >
-              Yesterday
-            </button>
+            <div className="flex items-center gap-2 w-full sm:w-auto">
+              <button
+                type="button"
+                onClick={() => setTransactionDate(todayStr)}
+                className={`flex-1 sm:flex-none px-3 py-2.5 rounded-xl text-xs font-semibold transition ${
+                  transactionDate === todayStr
+                    ? 'bg-emerald-600 text-white'
+                    : 'bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-300'
+                }`}
+              >
+                Today
+              </button>
+              <button
+                type="button"
+                onClick={() => setTransactionDate(yesterdayStr)}
+                className={`flex-1 sm:flex-none px-3 py-2.5 rounded-xl text-xs font-semibold transition ${
+                  transactionDate === yesterdayStr
+                    ? 'bg-emerald-600 text-white'
+                    : 'bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-300'
+                }`}
+              >
+                Yesterday
+              </button>
+            </div>
           </div>
         </div>
 
@@ -639,7 +641,7 @@ export default function AddTransactionPage() {
       </div>
 
       {/* Sticky Footer Bar */}
-      <div className="fixed bottom-0 inset-x-0 z-20 bg-white/95 dark:bg-[#09090b]/95 backdrop-blur-md border-t border-zinc-200 dark:border-zinc-800 px-4 py-3 pb-safe">
+      <div className="fixed bottom-0 inset-x-0 z-20 bg-white/95 dark:bg-[#09090b]/95 backdrop-blur-md border-t border-zinc-200 dark:border-zinc-800 px-4 pt-3 pb-safe">
         <div className="max-w-xl mx-auto flex gap-2.5">
           {!editId && (
             <button

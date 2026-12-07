@@ -66,21 +66,21 @@ export default function SubscriptionsPage() {
 
       {/* KPI Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div className="p-4 rounded-2xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800">
-          <div className="text-xs text-zinc-500">Monthly Spend</div>
-          <div className="font-display font-bold text-2xl tabular-nums mt-1">{formatMoney(summary.activeSubsMonthly, currency)}</div>
+        <div className="min-w-0 p-3.5 sm:p-4 rounded-2xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800">
+          <div className="text-xs text-zinc-500 truncate">Monthly Spend</div>
+          <div className="font-display font-bold text-lg sm:text-2xl tabular-nums mt-1 truncate">{formatMoney(summary.activeSubsMonthly, currency)}</div>
         </div>
-        <div className="p-4 rounded-2xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800">
-          <div className="text-xs text-zinc-500">Yearly Reality Check</div>
-          <div className="font-display font-bold text-2xl text-rose-600 dark:text-rose-400 tabular-nums mt-1">{formatMoney(yearlyTotal, currency)}</div>
+        <div className="min-w-0 p-3.5 sm:p-4 rounded-2xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800">
+          <div className="text-xs text-zinc-500 truncate">Yearly Reality Check</div>
+          <div className="font-display font-bold text-lg sm:text-2xl text-rose-600 dark:text-rose-400 tabular-nums mt-1 truncate">{formatMoney(yearlyTotal, currency)}</div>
         </div>
-        <div className="p-4 rounded-2xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800">
-          <div className="text-xs text-zinc-500">Active Plans</div>
-          <div className="font-display font-bold text-2xl text-emerald-600 dark:text-emerald-400 tabular-nums mt-1">{activeCount}</div>
+        <div className="min-w-0 p-3.5 sm:p-4 rounded-2xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800">
+          <div className="text-xs text-zinc-500 truncate">Active Plans</div>
+          <div className="font-display font-bold text-lg sm:text-2xl text-emerald-600 dark:text-emerald-400 tabular-nums mt-1 truncate">{activeCount}</div>
         </div>
-        <div className="p-4 rounded-2xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800">
-          <div className="text-xs text-zinc-500">Total Tracked</div>
-          <div className="font-display font-bold text-2xl tabular-nums mt-1">{subs.length}</div>
+        <div className="min-w-0 p-3.5 sm:p-4 rounded-2xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800">
+          <div className="text-xs text-zinc-500 truncate">Total Tracked</div>
+          <div className="font-display font-bold text-lg sm:text-2xl tabular-nums mt-1 truncate">{subs.length}</div>
         </div>
       </div>
 

@@ -75,7 +75,7 @@ export default function PaymentMethodsPage() {
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder="e.g. RuPay Credit UPI, Sodexo"
-          className="flex-1 min-w-[200px] px-3.5 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-sm"
+          className="w-full sm:flex-1 sm:min-w-[200px] min-w-0 px-3.5 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-sm"
         />
         <select
           value={icon}

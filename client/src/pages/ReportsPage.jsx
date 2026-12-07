@@ -101,27 +101,27 @@ export default function ReportsPage() {
           <>
             {/* YTD KPIs */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-              <div className="p-4 rounded-2xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800 print-card">
-                <div className="text-xs text-zinc-500">YTD Income</div>
-                <div className="font-display font-bold text-2xl text-emerald-600 dark:text-emerald-400 tabular-nums mt-1">
+              <div className="min-w-0 p-3.5 sm:p-4 rounded-2xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800 print-card">
+                <div className="text-xs text-zinc-500 truncate">YTD Income</div>
+                <div className="font-display font-bold text-lg sm:text-2xl text-emerald-600 dark:text-emerald-400 tabular-nums mt-1 truncate">
                   {formatMoney(report.ytd.income, currency)}
                 </div>
               </div>
-              <div className="p-4 rounded-2xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800 print-card">
-                <div className="text-xs text-zinc-500">YTD Expenses</div>
-                <div className="font-display font-bold text-2xl text-rose-600 dark:text-rose-400 tabular-nums mt-1">
+              <div className="min-w-0 p-3.5 sm:p-4 rounded-2xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800 print-card">
+                <div className="text-xs text-zinc-500 truncate">YTD Expenses</div>
+                <div className="font-display font-bold text-lg sm:text-2xl text-rose-600 dark:text-rose-400 tabular-nums mt-1 truncate">
                   {formatMoney(report.ytd.expense, currency)}
                 </div>
               </div>
-              <div className="p-4 rounded-2xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800 print-card">
-                <div className="text-xs text-zinc-500">YTD Net Savings</div>
-                <div className="font-display font-bold text-2xl tabular-nums mt-1">
+              <div className="min-w-0 p-3.5 sm:p-4 rounded-2xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800 print-card">
+                <div className="text-xs text-zinc-500 truncate">YTD Net Savings</div>
+                <div className="font-display font-bold text-lg sm:text-2xl tabular-nums mt-1 truncate">
                   {formatMoney(report.ytd.net, currency)}
                 </div>
               </div>
-              <div className="p-4 rounded-2xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800 print-card">
-                <div className="text-xs text-zinc-500">YTD Savings Rate</div>
-                <div className="font-display font-bold text-2xl tabular-nums mt-1">{report.ytd.savingsRate}%</div>
+              <div className="min-w-0 p-3.5 sm:p-4 rounded-2xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800 print-card">
+                <div className="text-xs text-zinc-500 truncate">YTD Savings Rate</div>
+                <div className="font-display font-bold text-lg sm:text-2xl tabular-nums mt-1 truncate">{report.ytd.savingsRate}%</div>
               </div>
             </div>
 
