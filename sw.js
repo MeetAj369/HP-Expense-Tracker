@@ -1,0 +1,98 @@
+/* HP Personal Expense Tracker — Subpath-Safe PWA Service Worker */
+const CACHE_NAME = 'hp-tracker-shell-v2';
+
+function scopedUrl(rel) {
+  return new URL(rel, self.registration.scope).href;
+}
+
+self.addEventListener('install', (event) => {
+  const assets = [
+    '',
+    'index.html',
+    'manifest.webmanifest',
+    'brand/logo-light.svg',
+    'brand/logo-dark.svg',
+    'icons/favicon-32.png',
+    'icons/icon-192.png',
+    'icons/icon-512.png',
+    'icons/apple-touch-icon.png',
+  ].map(scopedUrl);
+
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(assets).catch(() => {})).then(() => self.skipWaiting())
+  );
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+    ).then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  const { request } = event;
+  if (request.method !== 'GET') return;
+
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+
+  // API GETs: network-first with cache fallback when offline
+  if (url.pathname.includes('/api/')) {
+    event.respondWith(
+      fetch(request)
+        .then((res) => {
+          if (res.ok) {
+            const clone = res.clone();
+            caches.open(CACHE_NAME).then((c) => c.put(request, clone));
+          }
+          return res;
+        })
+        .catch(() => caches.match(request))
+    );
+    return;
+  }
+
+  // SPA navigation: network-first, fallback to cached index.html
+  if (request.mode === 'navigate') {
+    event.respondWith(
+      fetch(request)
+        .then((res) => {
+          const clone = res.clone();
+          caches.open(CACHE_NAME).then((c) => c.put(scopedUrl('index.html'), clone));
+          return res;
+        })
+        .catch(() => caches.match(scopedUrl('index.html')))
+    );
+    return;
+  }
+
+  // Static assets: stale-while-revalidate
+  event.respondWith(
+    caches.match(request).then((cached) => {
+      const networkFetch = fetch(request)
+        .then((res) => {
+          if (res && res.ok) {
+            const clone = res.clone();
+            caches.open(CACHE_NAME).then((c) => c.put(request, clone));
+          }
+          return res;
+        })
+        .catch(() => cached);
+      return cached || networkFetch;
+    })
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientsArr) => {
+      for (const client of clientsArr) {
+        if ('focus' in client) return client.focus();
+      }
+      if (self.clients.openWindow) return self.clients.openWindow(scopedUrl(''));
+    })
+  );
+});
