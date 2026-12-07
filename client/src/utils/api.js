@@ -2,9 +2,10 @@ import { getStaticExportBlob, handleStaticRequest } from './staticEngine';
 
 const TOKEN_KEY = 'hp_auth_token';
 const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+const isGithubPages = typeof window !== 'undefined' && window.location.hostname.endsWith('github.io');
 let forceStatic =
   import.meta.env.VITE_STATIC_DEMO === 'true' ||
-  (typeof window !== 'undefined' && window.location.hostname.endsWith('github.io'));
+  (!API_BASE && isGithubPages);
 
 export function isStaticMode() {
   return forceStatic;
@@ -62,7 +63,7 @@ export async function apiFetch(url, options = {}) {
     }
     return res;
   } catch (err) {
-    if (typeof window !== 'undefined' && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1' && !err.status) {
+    if (!API_BASE && isGithubPages && !err.status) {
       forceStatic = true;
       return handleStaticRequest(url, options);
     }

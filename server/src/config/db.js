@@ -33,6 +33,10 @@ export async function connectDB() {
       console.log(`[HP DB] Connected to MongoDB (${dbState.mode}): ${dbState.dbName}`);
       return dbState;
     } catch (err) {
+      if (process.env.NODE_ENV === 'production') {
+        console.error(`[HP DB] Production MONGODB_URI connection failed: ${err.message}`);
+        throw err;
+      }
       console.warn(`[HP DB] MONGODB_URI failed (${err.message}). Falling back to local embedded MongoDB...`);
     }
   }

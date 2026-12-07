@@ -1,5 +1,5 @@
 /* HP Personal Expense Tracker — Subpath-Safe PWA Service Worker */
-const CACHE_NAME = 'hp-tracker-shell-v4';
+const CACHE_NAME = 'hp-tracker-shell-v5';
 
 function scopedUrl(rel) {
   return new URL(rel, self.registration.scope).href;
@@ -38,8 +38,8 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  // API GETs: network-first with cache fallback when offline
-  if (url.pathname.includes('/api/')) {
+  // API GETs (excluding auth): network-first with cache fallback when offline
+  if (url.pathname.includes('/api/') && !url.pathname.includes('/api/auth/')) {
     event.respondWith(
       fetch(request)
         .then((res) => {

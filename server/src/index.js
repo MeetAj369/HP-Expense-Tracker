@@ -28,6 +28,17 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 const PORT = Number(process.env.PORT) || 5000;
 
+app.set('trust proxy', 1);
+
+const allowedOrigins = process.env.CLIENT_URL
+  ? [
+      ...process.env.CLIENT_URL.split(',').map((u) => u.trim().replace(/\/$/, '')).filter(Boolean),
+      'https://meetaj369.github.io',
+      'http://localhost:5173',
+      'http://localhost:4173',
+    ]
+  : true;
+
 app.use(
   helmet({
     contentSecurityPolicy: false,
@@ -36,7 +47,7 @@ app.use(
 );
 app.use(
   cors({
-    origin: process.env.CLIENT_URL ? [process.env.CLIENT_URL, 'http://localhost:5173', 'http://localhost:4173'] : true,
+    origin: allowedOrigins,
     credentials: true,
   })
 );
@@ -55,7 +66,7 @@ app.use('/api', apiLimiter);
 app.get('/api/health', (req, res) => {
   res.json({
     status: 'ok',
-    app: 'HP Personal Expense Tracker (MERN WealthPulse)',
+    app: 'HP Personal Expense Tracker',
     timestamp: new Date().toISOString(),
     db: getDbStatus(),
   });

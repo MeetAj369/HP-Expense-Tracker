@@ -5,11 +5,14 @@ services:
     rootDir: .
     buildCommand: npm --prefix server install && npm --prefix client install && npm --prefix client run build
     startCommand: npm --prefix server start
+    healthCheckPath: /api/health
     envVars:
       - key: NODE_ENV
         value: production
       - key: PORT
         value: 5000
+      - key: MONGOMS_DISABLE_POSTINSTALL
+        value: "1"
       - key: MONGODB_URI
         sync: false
       - key: JWT_SECRET
