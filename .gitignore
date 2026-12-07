@@ -1,19 +1,24 @@
-# Operating System Files
+# Operating System & IDE
 Thumbs.db
 ehthumbs.db
 Desktop.ini
 $RECYCLE.BIN/
 .DS_Store
-
-# Editor & IDE files
 .vscode/
 .idea/
-*.sublime-project
-*.sublime-workspace
 
-# Temporary & Log files
+# Dependencies
+node_modules/
+client/node_modules/
+server/node_modules/
+
+# Build & Runtime
+client/dist/
+server/.mongodb-data/
+.env
+server/.env
+client/.env
 *.log
 *.tmp
 *.temp
-session_cache/
-deploy_pages/
+_legacy_php/deploy_pages/

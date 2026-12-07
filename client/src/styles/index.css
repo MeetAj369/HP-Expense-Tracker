@@ -1,0 +1,94 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --hp-bg: #fafafa;
+    --hp-surface: #ffffff;
+    --hp-surface-subtle: #f4f4f5;
+    --hp-border: #e4e4e7;
+    --hp-text: #18181b;
+    --hp-muted: #71717a;
+    --hp-accent: #059669;
+    --hp-accent-hover: #047857;
+    --hp-indigo: #4c6fff;
+  }
+
+  .dark {
+    --hp-bg: #09090b;
+    --hp-surface: #121217;
+    --hp-surface-subtle: #18181f;
+    --hp-border: #27272a;
+    --hp-text: #f4f4f5;
+    --hp-muted: #a1a1aa;
+    --hp-accent: #10b981;
+    --hp-accent-hover: #059669;
+    --hp-indigo: #6366f1;
+  }
+
+  html {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    overflow-x: hidden;
+  }
+
+  body {
+    overflow-x: hidden;
+    background-color: var(--hp-bg);
+    color: var(--hp-text);
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.font-mono-num {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(113, 113, 122, 0.28);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(113, 113, 122, 0.45);
+}
+
+/* Safe area bottom padding for PWA iOS/Android bottom dock */
+.pb-safe {
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 0.5rem);
+}
+
+/* Print Stylesheet for Bank-Grade Financial Reports */
+@media print {
+  aside, nav, header, .no-print, button[data-no-print="true"] {
+    display: none !important;
+  }
+  body, html {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+  main {
+    margin: 0 !important;
+    padding: 0 !important;
+    max-width: 100% !important;
+  }
+  .print-card {
+    border: 1px solid #d4d4d8 !important;
+    box-shadow: none !important;
+    break-inside: avoid;
+  }
+}

@@ -1,0 +1,164 @@
+import express from 'express';
+import bcrypt from 'bcryptjs';
+import { z } from 'zod';
+import Account from '../models/Account.js';
+import Budget from '../models/Budget.js';
+import Notification from '../models/Notification.js';
+import RecurringTransaction from '../models/RecurringTransaction.js';
+import SavingsGoal from '../models/SavingsGoal.js';
+import Transaction from '../models/Transaction.js';
+import User from '../models/User.js';
+import { requireAuth } from '../middleware/auth.js';
+import { roundMoney } from '../utils/financeHelpers.js';
+
+const router = express.Router();
+router.use(requireAuth);
+
+const profileSchema = z.object({
+  name: z.string().trim().min(2).max(100).optional(),
+  email: z.string().trim().email().optional(),
+  currency: z.enum(['INR', 'USD', 'EUR', 'GBP', 'AED', 'SGD', 'AUD', 'CAD', 'JPY']).optional(),
+  monthlyBudget: z.coerce.number().min(0).optional(),
+  themePreference: z.enum(['system', 'light', 'dark']).optional(),
+  dailyReminder: z
+    .object({
+      enabled: z.boolean(),
+      time: z.string().max(10),
+    })
+    .optional(),
+});
+
+router.patch('/profile', async (req, res, next) => {
+  try {
+    const parsed = profileSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ status: 'error', message: parsed.error.issues[0].message });
+    }
+    const d = parsed.data;
+    const user = await User.findById(req.userId);
+    if (!user) return res.status(404).json({ status: 'error', message: 'User not found.' });
+
+    if (d.email && d.email.toLowerCase() !== user.email) {
+      const taken = await User.exists({ email: d.email.toLowerCase(), _id: { $ne: req.userId } });
+      if (taken) return res.status(409).json({ status: 'error', message: 'Email is already in use.' });
+      user.email = d.email.toLowerCase();
+    }
+    if (d.name !== undefined) user.name = d.name;
+    if (d.currency !== undefined) user.currency = d.currency;
+    if (d.monthlyBudget !== undefined) {
+      user.monthlyBudget = roundMoney(d.monthlyBudget);
+      const now = new Date();
+      if (user.monthlyBudget > 0) {
+        await Budget.findOneAndUpdate(
+          { userId: req.userId, categoryId: null, month: now.getMonth() + 1, year: now.getFullYear() },
+          { $set: { amount: user.monthlyBudget } },
+          { upsert: true }
+        );
+      } else {
+        await Budget.deleteOne({ userId: req.userId, categoryId: null, month: now.getMonth() + 1, year: now.getFullYear() });
+      }
+    }
+    if (d.themePreference !== undefined) user.themePreference = d.themePreference;
+    if (d.dailyReminder !== undefined) user.dailyReminder = d.dailyReminder;
+
+    await user.save();
+    return res.json({ status: 'success', message: 'Settings saved.', data: user.toSafeJSON() });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.patch('/brand-logo', async (req, res, next) => {
+  try {
+    const user = await User.findById(req.userId);
+    if (!user) return res.status(404).json({ status: 'error', message: 'User not found.' });
+
+    const {
+      appName,
+      subtitle,
+      logoMode,
+      singleLogoUrl,
+      lightLogoUrl,
+      darkLogoUrl,
+      autoInvertDark,
+      autoInvertLight,
+    } = req.body;
+
+    if (appName !== undefined) user.brandSettings.appName = String(appName).slice(0, 60);
+    if (subtitle !== undefined) user.brandSettings.subtitle = String(subtitle).slice(0, 100);
+    if (['system', 'light', 'dark', 'single-auto'].includes(logoMode)) {
+      user.brandSettings.logoMode = logoMode;
+    }
+    if (singleLogoUrl !== undefined) user.brandSettings.singleLogoUrl = String(singleLogoUrl);
+    if (lightLogoUrl !== undefined) user.brandSettings.lightLogoUrl = String(lightLogoUrl);
+    if (darkLogoUrl !== undefined) user.brandSettings.darkLogoUrl = String(darkLogoUrl);
+    if (autoInvertDark !== undefined) user.brandSettings.autoInvertDark = Boolean(autoInvertDark);
+    if (autoInvertLight !== undefined) user.brandSettings.autoInvertLight = Boolean(autoInvertLight);
+
+    await user.save();
+    return res.json({ status: 'success', message: 'Brand appearance updated.', data: user.toSafeJSON() });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.patch('/password', async (req, res, next) => {
+  try {
+    const { currentPassword, newPassword } = req.body;
+    if (!currentPassword || !newPassword || String(newPassword).length < 6) {
+      return res.status(400).json({ status: 'error', message: 'Provide current password and new password (6+ chars).' });
+    }
+    const user = await User.findById(req.userId);
+    const ok = await bcrypt.compare(String(currentPassword), user.passwordHash);
+    if (!ok) return res.status(400).json({ status: 'error', message: 'Current password is incorrect.' });
+
+    user.passwordHash = await bcrypt.hash(String(newPassword), 10);
+    await user.save();
+    return res.json({ status: 'success', message: 'Password updated successfully.' });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.get('/notifications', async (req, res, next) => {
+  try {
+    const items = await Notification.find({ userId: req.userId }).sort({ createdAt: -1 }).limit(30).lean();
+    return res.json({ status: 'success', data: items });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.patch('/notifications/read', async (req, res, next) => {
+  try {
+    await Notification.updateMany({ userId: req.userId, isRead: false }, { $set: { isRead: true } });
+    return res.json({ status: 'success', message: 'Notifications marked as read.' });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.delete('/reset-data', async (req, res, next) => {
+  try {
+    await Promise.all([
+      Transaction.deleteMany({ userId: req.userId }),
+      Budget.deleteMany({ userId: req.userId }),
+      RecurringTransaction.deleteMany({ userId: req.userId }),
+      SavingsGoal.deleteMany({ userId: req.userId }),
+      Notification.deleteMany({ userId: req.userId }),
+    ]);
+
+    const accounts = await Account.find({ userId: req.userId });
+    for (const acc of accounts) {
+      acc.currentBalance = acc.openingBalance || 0;
+      await acc.save();
+    }
+
+    await User.findByIdAndUpdate(req.userId, { monthlyBudget: 0 });
+    return res.json({ status: 'success', message: 'All financial data reset cleanly.' });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+export default router;

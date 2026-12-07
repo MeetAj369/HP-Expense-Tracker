@@ -1,0 +1,16 @@
+{
+  "name": "hp-expense-tracker-mern",
+  "version": "3.0.0",
+  "private": true,
+  "description": "HP Personal Expense Tracker — WealthPulse MERN + Responsive PWA Financial Operating System",
+  "scripts": {
+    "install:all": "npm install && npm --prefix server install && npm --prefix client install",
+    "dev": "concurrently -n API,PWA -c emerald,cyan \"npm --prefix server run dev\" \"npm --prefix client run dev\"",
+    "build": "npm --prefix client run build",
+    "start": "npm --prefix server start",
+    "seed": "npm --prefix server run seed"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}

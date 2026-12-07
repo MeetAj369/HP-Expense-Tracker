@@ -1,0 +1,503 @@
+import React, { useEffect, useState } from 'react';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import {
+  LayoutDashboard, History, Plus, Repeat, BarChart3, Wallet,
+  PieChart, Target, FileText, Tag, CreditCard, Settings,
+  Bell, Search, Sun, Moon, Monitor, LogOut, Menu, X,
+  WifiOff, RefreshCw, Download, ChevronLeft, ChevronRight, Tv, Sparkles
+} from 'lucide-react';
+import BrandLogo from './BrandLogo';
+import CommandPalette from './CommandPalette';
+import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
+import { apiFetch } from '../utils/api';
+
+const PRIMARY_NAV = [
+  { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
+  { to: '/history', label: 'History', icon: History },
+  { to: '/accounts', label: 'Wallets', icon: Wallet },
+  { to: '/budgets', label: 'Budgets', icon: PieChart },
+  { to: '/fixed', label: 'Fixed Bills', icon: Repeat },
+  { to: '/subscriptions', label: 'Subscriptions', icon: Tv },
+  { to: '/goals', label: 'Savings Goals', icon: Target },
+  { to: '/stats', label: 'Monthly Stats', icon: BarChart3 },
+  { to: '/analytics', label: 'Analytics', icon: Sparkles },
+  { to: '/reports', label: 'Reports & PDF', icon: FileText },
+];
+
+const SECONDARY_NAV = [
+  { to: '/categories', label: 'Categories', icon: Tag },
+  { to: '/payment-methods', label: 'Payment Methods', icon: CreditCard },
+  { to: '/settings', label: 'Settings & Brand', icon: Settings },
+];
+
+export default function AppShell({ children }) {
+  const {
+    user,
+    logout,
+    unreadNotifications,
+    setUnreadNotifications,
+    isOnline,
+    pendingOfflineCount,
+    syncOfflineQueue,
+    canInstallPwa,
+    promptPwaInstall,
+  } = useAuth();
+  const { themePreference, setThemePreference } = useTheme();
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem('hp_sidebar_collapsed') === '1');
+  const [moreDrawerOpen, setMoreDrawerOpen] = useState(false);
+  const [cmdOpen, setCmdOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [notifications, setNotifications] = useState([]);
+
+  // Hide bottom tab bar on focused data-entry routes just like reference app
+  const isFocusedEntry =
+    location.pathname.startsWith('/add') || location.pathname.startsWith('/fixed/edit');
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCmdOpen((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  useEffect(() => {
+    setMoreDrawerOpen(false);
+    setNotifOpen(false);
+  }, [location.pathname]);
+
+  const toggleCollapse = () => {
+    const next = !collapsed;
+    setCollapsed(next);
+    localStorage.setItem('hp_sidebar_collapsed', next ? '1' : '0');
+  };
+
+  const handleOpenNotifications = async () => {
+    const nextOpen = !notifOpen;
+    setNotifOpen(nextOpen);
+    if (nextOpen) {
+      try {
+        const res = await apiFetch('/api/users/notifications');
+        setNotifications(res.data || []);
+        if (unreadNotifications > 0) {
+          await apiFetch('/api/users/notifications/read', { method: 'PATCH' });
+          setUnreadNotifications(0);
+        }
+      } catch {
+        // ignore offline
+      }
+    }
+  };
+
+  const cycleTheme = async () => {
+    const order = ['system', 'light', 'dark'];
+    const next = order[(order.indexOf(themePreference) + 1) % order.length];
+    setThemePreference(next);
+    try {
+      await apiFetch('/api/users/profile', { method: 'PATCH', body: { themePreference: next } });
+    } catch {
+      // local persisted
+    }
+  };
+
+  const ThemeIcon = themePreference === 'dark' ? Moon : themePreference === 'light' ? Sun : Monitor;
+
+  return (
+    <div className="min-h-screen flex bg-[#fafafa] dark:bg-[#09090b] text-zinc-900 dark:text-zinc-100">
+      {/* Desktop Sidebar */}
+      <aside
+        className={`hidden lg:flex flex-col fixed inset-y-0 left-0 z-30 border-r border-zinc-200 dark:border-zinc-800/80 bg-white dark:bg-[#0e0e13] transition-all duration-200 ${
+          collapsed ? 'w-[76px]' : 'w-64'
+        }`}
+      >
+        <div className="h-16 px-4 flex items-center justify-between border-b border-zinc-100 dark:border-zinc-800/80">
+          <Link to="/" className="min-w-0">
+            <BrandLogo brandSettings={user?.brandSettings} compact={collapsed} size={36} />
+          </Link>
+          <button
+            type="button"
+            onClick={toggleCollapse}
+            title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+          >
+            {collapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
+          </button>
+        </div>
+
+        <div className="p-3">
+          <Link
+            to="/add"
+            className={`w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm shadow-sm shadow-emerald-600/20 transition ${
+              collapsed ? 'px-0' : 'px-4'
+            }`}
+          >
+            <Plus className="w-4 h-4 shrink-0" />
+            {!collapsed && <span>Add Transaction</span>}
+          </Link>
+        </div>
+
+        <nav className="flex-1 overflow-y-auto px-3 pb-4 space-y-1">
+          {!collapsed && (
+            <div className="px-3 pt-1 pb-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+              Money Workspace
+            </div>
+          )}
+          {PRIMARY_NAV.map((item) => {
+            const Icon = item.icon;
+            return (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={item.end}
+                title={item.label}
+                className={({ isActive }) =>
+                  `flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition ${
+                    isActive
+                      ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 font-semibold'
+                      : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800/60 hover:text-zinc-900 dark:hover:text-zinc-100'
+                  } ${collapsed ? 'justify-center px-0' : ''}`
+                }
+              >
+                <Icon className="w-[18px] h-[18px] shrink-0" />
+                {!collapsed && <span className="truncate">{item.label}</span>}
+              </NavLink>
+            );
+          })}
+
+          {!collapsed && (
+            <div className="px-3 pt-4 pb-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+              System & Brand
+            </div>
+          )}
+          {SECONDARY_NAV.map((item) => {
+            const Icon = item.icon;
+            return (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                title={item.label}
+                className={({ isActive }) =>
+                  `flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition ${
+                    isActive
+                      ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 font-semibold'
+                      : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800/60 hover:text-zinc-900 dark:hover:text-zinc-100'
+                  } ${collapsed ? 'justify-center px-0' : ''}`
+                }
+              >
+                <Icon className="w-[18px] h-[18px] shrink-0" />
+                {!collapsed && <span className="truncate">{item.label}</span>}
+              </NavLink>
+            );
+          })}
+        </nav>
+
+        <div className="p-3 border-t border-zinc-100 dark:border-zinc-800/80">
+          <div className={`flex items-center gap-2.5 ${collapsed ? 'justify-center' : 'justify-between'}`}>
+            <Link to="/settings" className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-full bg-gradient-to-br from-emerald-500 to-indigo-500 text-white font-bold text-xs flex items-center justify-center shrink-0">
+                {(user?.name || 'HP')
+                  .split(' ')
+                  .map((w) => w[0])
+                  .slice(0, 2)
+                  .join('')
+                  .toUpperCase()}
+              </div>
+              {!collapsed && (
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 truncate">{user?.name}</div>
+                  <div className="text-[11px] text-zinc-400 truncate">{user?.email}</div>
+                </div>
+              )}
+            </Link>
+            {!collapsed && (
+              <button
+                type="button"
+                onClick={logout}
+                title="Sign out"
+                className="p-1.5 rounded-lg text-zinc-400 hover:text-rose-500 hover:bg-rose-500/10"
+              >
+                <LogOut className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+        </div>
+      </aside>
+
+      {/* Main Content Area */}
+      <div className={`flex-1 flex flex-col min-w-0 transition-[padding] duration-200 ${collapsed ? 'lg:pl-[76px]' : 'lg:pl-64'}`}>
+        {/* Top Bar (Desktop + Compact Mobile Header) */}
+        {!isFocusedEntry && (
+          <header className="sticky top-0 z-20 h-14 sm:h-16 border-b border-zinc-200/80 dark:border-zinc-800/80 bg-white/85 dark:bg-[#0e0e13]/85 backdrop-blur-md px-3 sm:px-4 lg:px-8 flex items-center justify-between gap-2 sm:gap-3">
+            <div className="flex items-center gap-2.5 min-w-0 flex-1">
+              <Link to="/" className="lg:hidden min-w-0 max-w-[140px] min-[380px]:max-w-[190px] sm:max-w-none overflow-hidden">
+                <BrandLogo brandSettings={user?.brandSettings} size={32} className="w-full" />
+              </Link>
+
+              <button
+                type="button"
+                onClick={() => setCmdOpen(true)}
+                className="hidden sm:inline-flex items-center gap-2.5 px-3 py-1.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 text-xs text-zinc-500 dark:text-zinc-400 hover:border-emerald-500/50 transition w-56 md:w-72"
+              >
+                <Search className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate flex-1 text-left">Quick search or "₹500 food upi"...</span>
+                <kbd className="px-1.5 py-0.5 rounded bg-zinc-200/70 dark:bg-zinc-800 text-[10px] font-semibold">Ctrl K</kbd>
+              </button>
+            </div>
+
+            <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+              {(!isOnline || pendingOfflineCount > 0) && (
+                <button
+                  type="button"
+                  onClick={syncOfflineQueue}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30"
+                >
+                  {!isOnline ? <WifiOff className="w-3.5 h-3.5" /> : <RefreshCw className="w-3.5 h-3.5" />}
+                  <span>{!isOnline ? 'Offline' : `Sync ${pendingOfflineCount}`}</span>
+                </button>
+              )}
+
+              {canInstallPwa && (
+                <button
+                  type="button"
+                  onClick={promptPwaInstall}
+                  className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 transition"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Install App
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setCmdOpen(true)}
+                className="sm:hidden p-2 rounded-xl text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                aria-label="Quick command"
+              >
+                <Search className="w-4 h-4" />
+              </button>
+
+              {/* System / Light / Dark Theme Cycler */}
+              <button
+                type="button"
+                onClick={cycleTheme}
+                title={`Theme: ${themePreference} (tap to cycle System / Light / Dark)`}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-zinc-200 dark:border-zinc-800 text-xs font-medium text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition"
+              >
+                <ThemeIcon className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                <span className="hidden md:inline capitalize">{themePreference}</span>
+              </button>
+
+              {/* Notifications */}
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={handleOpenNotifications}
+                  className="relative p-2 rounded-xl text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                  aria-label="Notifications"
+                >
+                  <Bell className="w-4 h-4" />
+                  {unreadNotifications > 0 && (
+                    <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white dark:ring-[#0e0e13]" />
+                  )}
+                </button>
+
+                {notifOpen && (
+                  <div className="absolute right-0 mt-2 w-80 max-w-[90vw] rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-2xl p-3 z-40">
+                    <div className="flex items-center justify-between pb-2 mb-2 border-b border-zinc-100 dark:border-zinc-800">
+                      <span className="text-xs font-bold uppercase tracking-wider text-zinc-500">Alerts & Insights</span>
+                      <button onClick={() => setNotifOpen(false)} className="text-zinc-400 hover:text-zinc-600">
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                    <div className="max-h-72 overflow-y-auto space-y-2">
+                      {notifications.length === 0 ? (
+                        <div className="text-xs text-zinc-400 py-6 text-center">No notifications right now</div>
+                      ) : (
+                        notifications.map((n) => (
+                          <button
+                            key={n._id}
+                            type="button"
+                            onClick={() => {
+                              setNotifOpen(false);
+                              if (n.actionUrl) navigate(n.actionUrl);
+                            }}
+                            className="w-full text-left p-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-800/60 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition"
+                          >
+                            <div className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">{n.title}</div>
+                            <div className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">{n.message}</div>
+                          </button>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Mobile Settings & More Drawer trigger */}
+              <Link
+                to="/settings"
+                className="p-2 rounded-xl text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 lg:hidden"
+                aria-label="Settings"
+              >
+                <Settings className="w-4 h-4" />
+              </Link>
+              <button
+                type="button"
+                onClick={() => setMoreDrawerOpen(true)}
+                className="p-2 rounded-xl text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 lg:hidden"
+                aria-label="All Modules"
+              >
+                <Menu className="w-4 h-4" />
+              </button>
+            </div>
+          </header>
+        )}
+
+        {/* Main View */}
+        <main className={`flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-5 ${!isFocusedEntry ? 'pb-24 lg:pb-10' : ''}`}>
+          {children}
+        </main>
+      </div>
+
+      {/* Mobile Bottom Navigation Dock (adapted from moneytracker-dilen with raised center + FAB) */}
+      {!isFocusedEntry && (
+        <nav
+          aria-label="Main"
+          className="lg:hidden fixed bottom-0 inset-x-0 z-30 border-t border-zinc-200 dark:border-zinc-800 bg-white/95 dark:bg-[#0e0e13]/95 backdrop-blur-lg pb-safe"
+        >
+          <div className="grid grid-cols-5 items-center h-14 max-w-lg mx-auto relative">
+            <NavLink
+              to="/"
+              end
+              className={({ isActive }) =>
+                `flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
+                  isActive ? 'text-emerald-600 dark:text-emerald-400' : 'text-zinc-500 dark:text-zinc-400'
+                }`
+              }
+            >
+              <LayoutDashboard className="w-5 h-5" />
+              <span>Home</span>
+            </NavLink>
+
+            <NavLink
+              to="/history"
+              className={({ isActive }) =>
+                `flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
+                  isActive ? 'text-emerald-600 dark:text-emerald-400' : 'text-zinc-500 dark:text-zinc-400'
+                }`
+              }
+            >
+              <History className="w-5 h-5" />
+              <span>History</span>
+            </NavLink>
+
+            <div className="flex items-center justify-center">
+              <Link
+                to="/add"
+                aria-label="Add transaction"
+                className="-mt-6 w-14 h-14 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center shadow-lg shadow-emerald-600/35 ring-4 ring-[#fafafa] dark:ring-[#09090b] active:scale-95 transition"
+              >
+                <Plus className="w-6 h-6" />
+              </Link>
+            </div>
+
+            <NavLink
+              to="/fixed"
+              className={({ isActive }) =>
+                `flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
+                  isActive ? 'text-emerald-600 dark:text-emerald-400' : 'text-zinc-500 dark:text-zinc-400'
+                }`
+              }
+            >
+              <Repeat className="w-5 h-5" />
+              <span>Fixed</span>
+            </NavLink>
+
+            <NavLink
+              to="/stats"
+              className={({ isActive }) =>
+                `flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
+                  isActive ? 'text-emerald-600 dark:text-emerald-400' : 'text-zinc-500 dark:text-zinc-400'
+                }`
+              }
+            >
+              <BarChart3 className="w-5 h-5" />
+              <span>Stats</span>
+            </NavLink>
+          </div>
+        </nav>
+      )}
+
+      {/* Mobile "All Modules" Slide-up / Side Sheet */}
+      {moreDrawerOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden flex justify-end bg-black/50 backdrop-blur-xs" onClick={() => setMoreDrawerOpen(false)}>
+          <div
+            className="w-72 max-w-[85vw] h-full bg-white dark:bg-[#111116] border-l border-zinc-200 dark:border-zinc-800 p-4 flex flex-col justify-between overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div>
+              <div className="flex items-center justify-between pb-3 mb-3 border-b border-zinc-100 dark:border-zinc-800">
+                <BrandLogo brandSettings={user?.brandSettings} size={32} />
+                <button onClick={() => setMoreDrawerOpen(false)} className="p-1.5 rounded-lg text-zinc-400">
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="space-y-1">
+                {[...PRIMARY_NAV, ...SECONDARY_NAV].map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <NavLink
+                      key={item.to}
+                      to={item.to}
+                      end={item.end}
+                      className={({ isActive }) =>
+                        `flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium ${
+                          isActive
+                            ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 font-semibold'
+                            : 'text-zinc-600 dark:text-zinc-300'
+                        }`
+                      }
+                    >
+                      <Icon className="w-4 h-4" />
+                      <span>{item.label}</span>
+                    </NavLink>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="pt-4 border-t border-zinc-100 dark:border-zinc-800 space-y-2">
+              {canInstallPwa && (
+                <button
+                  type="button"
+                  onClick={promptPwaInstall}
+                  className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-semibold"
+                >
+                  <Download className="w-4 h-4" />
+                  Install PWA App
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={logout}
+                className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl border border-rose-500/30 text-rose-600 dark:text-rose-400 text-sm font-medium"
+              >
+                <LogOut className="w-4 h-4" />
+                Sign Out ({user?.name})
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <CommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} />
+    </div>
+  );
+}
