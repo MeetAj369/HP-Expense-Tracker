@@ -1,5 +1,5 @@
 /* HP Personal Expense Tracker — Subpath-Safe PWA Service Worker */
-const CACHE_NAME = 'hp-tracker-shell-v7';
+const CACHE_NAME = 'hp-tracker-shell-v8';
 
 function scopedUrl(rel) {
   return new URL(rel, self.registration.scope).href;
@@ -54,10 +54,10 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // SPA navigation: network-first, fallback to cached index.html
+  // SPA navigation: network-first (no-store) so installed PWAs pick up updates immediately
   if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(request)
+      fetch(request.url, { cache: 'no-store', credentials: 'same-origin' })
         .then((res) => {
           const clone = res.clone();
           caches.open(CACHE_NAME).then((c) => c.put(scopedUrl('index.html'), clone));
