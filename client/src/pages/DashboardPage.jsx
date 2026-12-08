@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Plus, ArrowUpRight, ArrowDownRight, Wallet, ShieldCheck,
-  Repeat, CheckCircle2, ChevronRight, Sparkles, BellRing, Zap, X
+  Repeat, CheckCircle2, ChevronRight, Sparkles, BellRing, Zap, X, Users
 } from 'lucide-react';
 import DynamicIcon from '../components/DynamicIcon';
 import ChartCanvas from '../components/ChartCanvas';
