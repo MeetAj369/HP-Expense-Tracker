@@ -1,11 +1,13 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Eye, EyeOff, ArrowRight, ShieldCheck, Zap, Wallet, TrendingUp, Sun, Moon } from 'lucide-react';
 import BrandLogo from '../components/BrandLogo';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
+import { apiFetch } from '../utils/api';
 import { getSystemIcon, useDeviceType } from '../utils/device';
+import { CURRENCY_OPTIONS } from '../utils/format';
 
 export default function AuthPage() {
   const [mode, setMode] = useState('login');
@@ -15,6 +17,7 @@ export default function AuthPage() {
   const [currency, setCurrency] = useState('INR');
   const [showPass, setShowPass] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [slowNotice, setSlowNotice] = useState(false);
   const [error, setError] = useState('');
 
   const { login, register } = useAuth();
@@ -24,10 +27,17 @@ export default function AuthPage() {
   const toast = useToast();
   const navigate = useNavigate();
 
+  // Quietly wake backend server while user enters credentials
+  useEffect(() => {
+    apiFetch('/api/health').catch(() => {});
+  }, []);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+    setSlowNotice(false);
     setSubmitting(true);
+    const slowTimer = setTimeout(() => setSlowNotice(true), 3500);
     try {
       if (mode === 'login') {
         await login(email, password);
@@ -40,6 +50,8 @@ export default function AuthPage() {
     } catch (err) {
       setError(err.message || 'Authentication failed.');
     } finally {
+      clearTimeout(slowTimer);
+      setSlowNotice(false);
       setSubmitting(false);
     }
   };
@@ -152,6 +164,7 @@ export default function AuthPage() {
                     <input
                       type="text"
                       required
+                      autoComplete="name"
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       placeholder="Enter your full name"
@@ -165,6 +178,7 @@ export default function AuthPage() {
                   <input
                     type="email"
                     required
+                    autoComplete="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="name@example.com"
@@ -178,6 +192,7 @@ export default function AuthPage() {
                     <input
                       type={showPass ? 'text' : 'password'}
                       required
+                      autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder={mode === 'register' ? 'Minimum 6 characters' : 'Enter password'}
@@ -185,6 +200,7 @@ export default function AuthPage() {
                     />
                     <button
                       type="button"
+                      aria-label={showPass ? 'Hide password' : 'Show password'}
                       onClick={() => setShowPass((v) => !v)}
                       className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-600"
                     >
@@ -201,10 +217,9 @@ export default function AuthPage() {
                       onChange={(e) => setCurrency(e.target.value)}
                       className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
                     >
-                      <option value="INR">INR (₹)</option>
-                      <option value="USD">USD ($)</option>
-                      <option value="EUR">EUR (€)</option>
-                      <option value="GBP">GBP (£)</option>
+                      {CURRENCY_OPTIONS.map((c) => (
+                        <option key={c.code} value={c.code}>{c.label}</option>
+                      ))}
                     </select>
                   </div>
                 )}
@@ -214,9 +229,15 @@ export default function AuthPage() {
                   disabled={submitting}
                   className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-sm shadow-emerald-600/20 transition disabled:opacity-60"
                 >
-                  <span>{submitting ? 'Please wait...' : mode === 'login' ? 'Sign In' : 'Create Account'}</span>
+                  <span>{submitting ? 'Signing in...' : mode === 'login' ? 'Sign In' : 'Create Account'}</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
+
+                {slowNotice && submitting && (
+                  <p className="text-[11px] text-center text-zinc-500 dark:text-zinc-400 animate-pulse">
+                    Connecting to server (first request after idle may take ~30s)...
+                  </p>
+                )}
               </form>
             </div>
           </div>

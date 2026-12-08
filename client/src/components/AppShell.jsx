@@ -450,10 +450,27 @@ export default function AppShell({ children }) {
             <div>
               <div className="flex items-center justify-between pb-3 mb-3 border-b border-zinc-100 dark:border-zinc-800">
                 <BrandLogo brandSettings={user?.brandSettings} size={32} />
-                <button onClick={() => setMoreDrawerOpen(false)} className="p-1.5 rounded-lg text-zinc-400">
+                <button onClick={() => setMoreDrawerOpen(false)} aria-label="Close menu" className="p-1.5 rounded-lg text-zinc-400">
                   <X className="w-4 h-4" />
                 </button>
               </div>
+              <Link
+                to="/settings"
+                className="flex items-center gap-2.5 p-2.5 mb-3 rounded-2xl bg-zinc-50 dark:bg-zinc-900/90 border border-zinc-200/80 dark:border-zinc-800"
+              >
+                <div className="w-8 h-8 rounded-full bg-gradient-to-br from-emerald-500 to-indigo-500 text-white font-bold text-xs flex items-center justify-center shrink-0">
+                  {(user?.name || 'HP')
+                    .split(' ')
+                    .map((w) => w[0])
+                    .slice(0, 2)
+                    .join('')
+                    .toUpperCase()}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 truncate">{user?.name}</div>
+                  <div className="text-[11px] text-zinc-400 truncate">{user?.email}</div>
+                </div>
+              </Link>
               <div className="space-y-1">
                 {[...PRIMARY_NAV, ...SECONDARY_NAV].map((item) => {
                   const Icon = item.icon;

@@ -2,21 +2,28 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Plus, ArrowUpRight, ArrowDownRight, Wallet, ShieldCheck,
-  Repeat, CheckCircle2, ChevronRight, Sparkles, BellRing, Users
+  Repeat, CheckCircle2, ChevronRight, Sparkles, BellRing, Zap, X
 } from 'lucide-react';
 import DynamicIcon from '../components/DynamicIcon';
 import ChartCanvas from '../components/ChartCanvas';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import { apiFetch } from '../utils/api';
-import { formatMoney, formatRelativeDateLabel, getGreeting } from '../utils/format';
+import { formatMoney, formatRelativeDateLabel, getGreeting, toInputDate } from '../utils/format';
+import { parseQuickEntry } from '../utils/nlpParser';
 
 export default function DashboardPage() {
   const { user } = useAuth();
+  const toast = useToast();
   const currency = user?.currency || 'INR';
 
   const [range, setRange] = useState('this_month');
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [quickInput, setQuickInput] = useState('');
+  const [quickSaving, setQuickSaving] = useState(false);
+  const [metaCache, setMetaCache] = useState(null);
+  const [guideDismissed, setGuideDismissed] = useState(() => localStorage.getItem('hp_setup_dismissed') === '1');
 
   const loadDashboard = useCallback(async (selectedRange = range) => {
     setLoading(true);
@@ -29,6 +36,47 @@ export default function DashboardPage() {
       setLoading(false);
     }
   }, [range]);
+
+  const handleQuickLog = async (e) => {
+    e.preventDefault();
+    const raw = quickInput.trim();
+    if (!raw || quickSaving) return;
+    setQuickSaving(true);
+    try {
+      let meta = metaCache;
+      if (!meta) {
+        const [catRes, pmRes] = await Promise.all([apiFetch('/api/categories'), apiFetch('/api/payment-methods')]);
+        meta = { categories: catRes.data || [], paymentMethods: pmRes.data || [] };
+        setMetaCache(meta);
+      }
+      const parsed = parseQuickEntry(raw, { ...meta, accounts: data?.accounts || [] });
+      const amt = Number(parsed?.amount);
+      if (!amt || amt <= 0) {
+        toast.error('Include an amount, e.g. "250 lunch upi"');
+        return;
+      }
+      const cat = meta.categories.find((c) => c._id === parsed.categoryId);
+      await apiFetch('/api/transactions', {
+        method: 'POST',
+        body: {
+          type: parsed.type || 'expense',
+          amount: amt,
+          title: parsed.title || cat?.name || 'Quick Expense',
+          categoryId: parsed.categoryId || null,
+          paymentMethodId: parsed.paymentMethodId || meta.paymentMethods[0]?._id || null,
+          accountId: parsed.accountId || data?.accounts?.[0]?._id || null,
+          transactionDate: parsed.transactionDate || toInputDate(new Date()),
+        },
+      });
+      setQuickInput('');
+      toast.success(`Saved ${formatMoney(amt, currency)} (${parsed.title || cat?.name || 'Entry'})`);
+      window.dispatchEvent(new Event('hp-data-updated'));
+    } catch (err) {
+      toast.error(err.message || 'Could not save entry');
+    } finally {
+      setQuickSaving(false);
+    }
+  };
 
   useEffect(() => {
     loadDashboard(range);
@@ -140,6 +188,79 @@ export default function DashboardPage() {
         </div>
       ) : (
         <>
+          {/* Instant 1-Line Quick Add Bar */}
+          <form
+            onSubmit={handleQuickLog}
+            className="rounded-2xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800 p-2 sm:p-2.5 flex items-center gap-2 shadow-xs"
+          >
+            <div className="w-8 h-8 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+              <Zap className="w-4 h-4" />
+            </div>
+            <input
+              type="text"
+              value={quickInput}
+              onChange={(e) => setQuickInput(e.target.value)}
+              placeholder='Quick log: "250 coffee upi" or "+15000 salary"'
+              aria-label="Quick expense entry"
+              className="flex-1 min-w-0 bg-transparent text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none px-1"
+            />
+            <button
+              type="submit"
+              disabled={quickSaving || !quickInput.trim()}
+              className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition disabled:opacity-50 shrink-0"
+            >
+              {quickSaving ? 'Saving...' : 'Log'}
+            </button>
+          </form>
+
+          {/* Clean Onboarding Card for Fresh Accounts */}
+          {!guideDismissed && data?.recentTransactions?.length === 0 && (
+            <div className="rounded-3xl bg-gradient-to-br from-emerald-500/10 via-sky-500/5 to-transparent border border-emerald-500/20 p-4 sm:p-5">
+              <div className="flex items-start justify-between gap-2 mb-3">
+                <div>
+                  <h2 className="font-display font-bold text-sm sm:text-base">Get started in 3 quick steps</h2>
+                  <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                    Your account syncs across phone and laptop automatically.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Dismiss welcome guide"
+                  onClick={() => {
+                    setGuideDismissed(true);
+                    localStorage.setItem('hp_setup_dismissed', '1');
+                  }}
+                  className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="grid sm:grid-cols-3 gap-2.5">
+                <Link
+                  to="/accounts"
+                  className="p-3 rounded-2xl bg-white/90 dark:bg-zinc-900/90 border border-zinc-200/80 dark:border-zinc-800 hover:border-emerald-500/50 transition"
+                >
+                  <div className="text-xs font-bold">1. Set Wallet Balances</div>
+                  <div className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">Update bank, UPI, or cash balances &rarr;</div>
+                </Link>
+                <Link
+                  to="/settings"
+                  className="p-3 rounded-2xl bg-white/90 dark:bg-zinc-900/90 border border-zinc-200/80 dark:border-zinc-800 hover:border-emerald-500/50 transition"
+                >
+                  <div className="text-xs font-bold">2. Set Monthly Budget</div>
+                  <div className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">Track your target spend limit &rarr;</div>
+                </Link>
+                <Link
+                  to="/add"
+                  className="p-3 rounded-2xl bg-white/90 dark:bg-zinc-900/90 border border-zinc-200/80 dark:border-zinc-800 hover:border-emerald-500/50 transition"
+                >
+                  <div className="text-xs font-bold">3. Add First Entry</div>
+                  <div className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">Log an expense, income, or transfer &rarr;</div>
+                </Link>
+              </div>
+            </div>
+          )}
+
           {/* Hero Row: Monthly Budget Progress + Quick KPI Cards + Financial Health Pulse */}
           <div className="grid lg:grid-cols-12 gap-4">
             {/* Primary Budget & Spend Hero Card */}

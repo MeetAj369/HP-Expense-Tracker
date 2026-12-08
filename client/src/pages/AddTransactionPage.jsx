@@ -171,6 +171,11 @@ export default function AddTransactionPage() {
     setShowSplits(true);
   };
 
+  const goBackSafely = () => {
+    if (window.history.length > 2) navigate(-1);
+    else navigate('/');
+  };
+
   const handleSubmit = async (addAnother = false) => {
     const numAmount = Number(amount);
     if (!numAmount || numAmount <= 0) {
@@ -235,13 +240,13 @@ export default function AddTransactionPage() {
         window.scrollTo({ top: 0, behavior: 'smooth' });
         setTimeout(() => amountInputRef.current?.focus(), 80);
       } else {
-        navigate(-1);
+        goBackSafely();
       }
     } catch (err) {
       if (!editId && err.message?.includes('Failed to fetch')) {
         enqueueOfflineTransaction(payload);
         toast.warning('Network unreachable — queued offline cleanly!');
-        navigate(-1);
+        goBackSafely();
       } else {
         toast.error(err.message || 'Failed to save transaction.');
       }
@@ -256,7 +261,7 @@ export default function AddTransactionPage() {
       await apiFetch(`/api/transactions/${editId}`, { method: 'DELETE' });
       toast.success('Transaction deleted');
       window.dispatchEvent(new Event('hp-data-updated'));
-      navigate(-1);
+      goBackSafely();
     } catch (err) {
       toast.error(err.message || 'Delete failed');
     } finally {
@@ -279,7 +284,7 @@ export default function AddTransactionPage() {
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => navigate(-1)}
+            onClick={goBackSafely}
             aria-label="Back"
             className="p-2 -ml-2 rounded-xl text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800"
           >
