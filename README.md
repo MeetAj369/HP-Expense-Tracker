@@ -1,10 +1,10 @@
 # HP Personal Expense Tracker
 
-[![Live App](https://img.shields.io/badge/Live_App-HP_Personal_Expense_Tracker-059669?style=for-the-badge&logo=googlechrome&logoColor=white)](https://meetaj369.github.io/HP-Expense-Tracker/)
+[![Live App](https://img.shields.io/badge/Live_App-HP_Personal_Expense_Tracker-059669?style=for-the-badge&logo=googlechrome&logoColor=white)](https://hp-expense-tracker.onrender.com)
 
 **HP Personal Expense Tracker** is a modern, full-stack personal finance web application designed around one principle: **understand your money in seconds**.
 
-> **Live Web App**: [https://meetaj369.github.io/HP-Expense-Tracker/](https://meetaj369.github.io/HP-Expense-Tracker/)
+> **Live Web App & PWA**: [https://hp-expense-tracker.onrender.com](https://hp-expense-tracker.onrender.com)
 
 ---
 
