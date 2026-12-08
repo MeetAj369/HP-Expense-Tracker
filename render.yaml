@@ -9,8 +9,6 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
-      - key: PORT
-        value: 5000
       - key: MONGOMS_DISABLE_POSTINSTALL
         value: "1"
       - key: MONGODB_URI
