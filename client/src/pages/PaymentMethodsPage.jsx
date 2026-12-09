@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
-import DynamicIcon from '../components/DynamicIcon';
 import ConfirmModal from '../components/ConfirmModal';
+import PaymentMethodVisual, { getPaymentMethodMeta } from '../components/PaymentMethodVisual';
 import { useToast } from '../context/ToastContext';
 import { apiFetch } from '../utils/api';
 
@@ -89,7 +89,7 @@ export default function PaymentMethodsPage() {
           <option value="wallet">Wallet</option>
           <option value="repeat">Auto Debit</option>
         </select>
-        <button type="submit" disabled={saving} className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-semibold">
+        <button type="submit" disabled={saving} className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl hp-accent-btn text-xs font-semibold">
           <Plus className="w-4 h-4" />
           Add Method
         </button>
@@ -98,36 +98,48 @@ export default function PaymentMethodsPage() {
       {customPms.length > 0 && (
         <section className="space-y-2.5">
           <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-500">Your Custom Methods</h2>
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {customPms.map((m) => (
-              <div key={m._id} className="p-3.5 rounded-2xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center">
-                    <DynamicIcon name={m.icon} className="w-4 h-4" />
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            {customPms.map((m) => {
+              const meta = getPaymentMethodMeta(m);
+              return (
+                <div key={m._id} className="relative overflow-hidden p-4 rounded-2xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-3">
+                  <div className={`h-1 inset-x-0 top-0 absolute bg-gradient-to-r ${meta.barColor}`} />
+                  <div className="flex items-center gap-3 min-w-0">
+                    <PaymentMethodVisual method={m} size="lg" />
+                    <div className="min-w-0">
+                      <div className="text-sm font-bold truncate">{m.name}</div>
+                      <div className="text-[11px] text-zinc-400 truncate">{meta.tagline}</div>
+                    </div>
                   </div>
-                  <span className="text-sm font-semibold">{m.name}</span>
+                  <button type="button" onClick={() => setDeleteTarget(m)} className="p-1.5 rounded-lg text-zinc-400 hover:text-rose-500 hover:bg-rose-500/10 transition shrink-0">
+                    <Trash2 className="w-4 h-4" />
+                  </button>
                 </div>
-                <button type="button" onClick={() => setDeleteTarget(m)} className="p-1.5 text-zinc-400 hover:text-rose-500">
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </section>
       )}
 
       <section className="space-y-2.5">
-        <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-500">Built-In Methods ({systemPms.length})</h2>
-        <div className="flex flex-wrap gap-2">
-          {systemPms.map((m) => (
-            <div
-              key={m._id}
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800 text-xs font-semibold"
-            >
-              <DynamicIcon name={m.icon} className="w-3.5 h-3.5 text-emerald-600" />
-              <span>{m.name}</span>
-            </div>
-          ))}
+        <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-500">Payment Channels ({systemPms.length})</h2>
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+          {systemPms.map((m) => {
+            const meta = getPaymentMethodMeta(m);
+            return (
+              <div
+                key={m._id}
+                className="relative overflow-hidden p-3.5 rounded-2xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800 flex items-center gap-3 shadow-xs hover:border-zinc-300 dark:hover:border-zinc-700 transition"
+              >
+                <div className={`h-1 inset-x-0 top-0 absolute bg-gradient-to-r ${meta.barColor}`} />
+                <PaymentMethodVisual method={m} size="md" />
+                <div className="min-w-0">
+                  <div className="text-xs sm:text-sm font-bold truncate">{m.name}</div>
+                  <div className="text-[10px] sm:text-[11px] text-zinc-400 truncate">{meta.tagline}</div>
+                </div>
+              </div>
+            );
+          })}
         </div>
       </section>
 

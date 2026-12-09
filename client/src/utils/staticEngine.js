@@ -68,6 +68,8 @@ function buildSeedDb() {
     currency: 'INR',
     monthlyBudget: 35000,
     themePreference: localStorage.getItem('hp_theme_pref') || 'system',
+    profilePhoto: '',
+    avatarPreset: 'emerald',
     dailyReminder: { enabled: false, time: '21:00' },
     brandSettings: {
       appName: 'HP',

@@ -21,18 +21,24 @@ export async function applyTransactionBalance(tx, factor = 1) {
       { $inc: { currentBalance: -amt } }
     );
   } else if (tx.type === 'transfer') {
+    const ops = [];
     if (tx.accountId) {
-      await Account.findOneAndUpdate(
-        { _id: tx.accountId, userId: tx.userId },
-        { $inc: { currentBalance: -amt } }
+      ops.push(
+        Account.findOneAndUpdate(
+          { _id: tx.accountId, userId: tx.userId },
+          { $inc: { currentBalance: -amt } }
+        )
       );
     }
     if (tx.toAccountId) {
-      await Account.findOneAndUpdate(
-        { _id: tx.toAccountId, userId: tx.userId },
-        { $inc: { currentBalance: amt } }
+      ops.push(
+        Account.findOneAndUpdate(
+          { _id: tx.toAccountId, userId: tx.userId },
+          { $inc: { currentBalance: amt } }
+        )
       );
     }
+    if (ops.length) await Promise.all(ops);
   }
 }
 

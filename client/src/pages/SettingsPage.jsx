@@ -4,6 +4,7 @@ import {
   ChevronDown, Bell, CheckCircle2, RefreshCw, LogOut, Smartphone
 } from 'lucide-react';
 import ConfirmModal from '../components/ConfirmModal';
+import ProfilePhotoEditor from '../components/ProfilePhotoEditor';
 import { useAuth } from '../context/AuthContext';
 import { ACCENT_PALETTES, useTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
@@ -162,6 +163,9 @@ export default function SettingsPage() {
           Manage your profile, monthly budget, currency, appearance, reminders, and backups.
         </p>
       </div>
+
+      {/* Profile Photo & Identity */}
+      <ProfilePhotoEditor />
 
       {/* Appearance (System / Light / Dark) */}
       <section className="rounded-3xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800 p-5 space-y-3">

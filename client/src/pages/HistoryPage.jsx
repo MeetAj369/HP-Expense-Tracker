@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import DynamicIcon from '../components/DynamicIcon';
 import ConfirmModal from '../components/ConfirmModal';
+import PaymentMethodVisual from '../components/PaymentMethodVisual';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
@@ -406,12 +407,24 @@ export default function HistoryPage() {
                               {tx.recurringId && <Repeat className="w-3 h-3 text-emerald-500 shrink-0" />}
                               {tx.splits?.length > 0 && <Users className="w-3 h-3 text-indigo-500 shrink-0" />}
                             </div>
-                            <div className="text-xs text-zinc-500 dark:text-zinc-400 truncate">
-                              {tx.type === 'transfer'
-                                ? `Transfer · ${tx.accountId?.name || 'Wallet'} → ${tx.toAccountId?.name || 'Wallet'}`
-                                : `${tx.categoryId?.name || 'General'}${
-                                    tx.paymentMethodId?.name ? ` · ${tx.paymentMethodId.name}` : ''
-                                  }${tx.accountId?.name ? ` · ${tx.accountId.name}` : ''}`}
+                            <div className="flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400 truncate">
+                              {tx.type === 'transfer' ? (
+                                <span className="truncate">
+                                  Transfer &middot; {tx.accountId?.name || 'Wallet'} &rarr; {tx.toAccountId?.name || 'Wallet'}
+                                </span>
+                              ) : (
+                                <>
+                                  <span className="truncate">{tx.categoryId?.name || 'General'}</span>
+                                  {tx.paymentMethodId?.name && (
+                                    <span className="inline-flex items-center gap-1 shrink-0 text-zinc-600 dark:text-zinc-300">
+                                      <span>&middot;</span>
+                                      <PaymentMethodVisual method={tx.paymentMethodId} size="xs" />
+                                      <span>{tx.paymentMethodId.name}</span>
+                                    </span>
+                                  )}
+                                  {tx.accountId?.name && <span className="truncate">&middot; {tx.accountId.name}</span>}
+                                </>
+                              )}
                             </div>
                           </div>
                         </Link>

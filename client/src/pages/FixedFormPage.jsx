@@ -3,6 +3,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ChevronLeft, Trash2 } from 'lucide-react';
 import DynamicIcon from '../components/DynamicIcon';
 import ConfirmModal from '../components/ConfirmModal';
+import PaymentMethodVisual from '../components/PaymentMethodVisual';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { apiFetch } from '../utils/api';
@@ -255,13 +256,13 @@ export default function FixedFormPage() {
                   key={pm._id}
                   type="button"
                   onClick={() => setPaymentMethodId(selected ? '' : pm._id)}
-                  className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-semibold transition ${
+                  className={`flex items-center justify-center gap-2 px-3 py-2 rounded-xl border text-xs font-semibold transition ${
                     selected
-                      ? 'border-emerald-500 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                      ? 'hp-accent-border hp-accent-soft'
                       : 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-300'
                   }`}
                 >
-                  <DynamicIcon name={pm.icon} className="w-3.5 h-3.5" />
+                  <PaymentMethodVisual method={pm} size="sm" />
                   <span className="truncate">{pm.name}</span>
                 </button>
               );

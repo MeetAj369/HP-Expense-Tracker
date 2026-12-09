@@ -6,10 +6,13 @@ import {
 } from 'lucide-react';
 import DynamicIcon from '../components/DynamicIcon';
 import ChartCanvas from '../components/ChartCanvas';
+import UserAvatar from '../components/UserAvatar';
+import PaymentMethodVisual from '../components/PaymentMethodVisual';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
 import { apiFetch } from '../utils/api';
+import { getCachedData, setCachedData } from '../utils/metaCache';
 import { formatDisplayMoney, formatRelativeDateLabel, getGreeting, toInputDate } from '../utils/format';
 import { parseQuickEntry } from '../utils/nlpParser';
 
@@ -27,38 +30,55 @@ export default function DashboardPage() {
   const toast = useToast();
   const currency = user?.currency || 'INR';
 
+  const cacheScope = user?.id || 'default';
   const [range, setRange] = useState('this_month');
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState(() => getCachedData(cacheScope, 'dashboard_this_month'));
+  const [loading, setLoading] = useState(() => !getCachedData(cacheScope, 'dashboard_this_month'));
   const [quickInput, setQuickInput] = useState('');
   const [quickSaving, setQuickSaving] = useState(false);
-  const [metaCache, setMetaCache] = useState(null);
+  const [metaCache, setMetaCache] = useState(() => getCachedData(cacheScope, 'tx_meta'));
   const [guideDismissed, setGuideDismissed] = useState(() => localStorage.getItem('hp_setup_dismissed') === '1');
 
-  const loadDashboard = useCallback(async (selectedRange = range) => {
-    setLoading(true);
+  const ensureMeta = useCallback(async () => {
+    if (metaCache?.categories?.length && metaCache?.paymentMethods?.length) {
+      return metaCache;
+    }
+    const [catRes, pmRes] = await Promise.all([apiFetch('/api/categories'), apiFetch('/api/payment-methods')]);
+    const fresh = { categories: catRes.data || [], paymentMethods: pmRes.data || [] };
+    setMetaCache(fresh);
+    setCachedData(cacheScope, 'tx_meta', fresh);
+    return fresh;
+  }, [cacheScope, metaCache]);
+
+  const loadDashboard = useCallback(async (selectedRange = range, { silent = false } = {}) => {
+    const cacheKey = `dashboard_${selectedRange}`;
+    const cached = getCachedData(cacheScope, cacheKey);
+    if (cached) {
+      setData(cached);
+      setLoading(false);
+    } else if (!silent) {
+      setLoading(true);
+    }
     try {
       const res = await apiFetch(`/api/dashboard/summary?range=${selectedRange}`);
       setData(res.data);
+      setCachedData(cacheScope, cacheKey, res.data);
     } catch {
       // ignore if offline fallback didn't cache yet
     } finally {
       setLoading(false);
     }
-  }, [range]);
+  }, [cacheScope, range]);
 
   const handleQuickLog = async (e) => {
     e.preventDefault();
     const raw = quickInput.trim();
     if (!raw || quickSaving) return;
     setQuickSaving(true);
+    const prevInput = quickInput;
+    const prevData = data;
     try {
-      let meta = metaCache;
-      if (!meta) {
-        const [catRes, pmRes] = await Promise.all([apiFetch('/api/categories'), apiFetch('/api/payment-methods')]);
-        meta = { categories: catRes.data || [], paymentMethods: pmRes.data || [] };
-        setMetaCache(meta);
-      }
+      const meta = await ensureMeta();
       const parsed = parseQuickEntry(raw, { ...meta, accounts: data?.accounts || [] });
       const amt = Number(parsed?.amount);
       if (!amt || amt <= 0) {
@@ -66,22 +86,61 @@ export default function DashboardPage() {
         return;
       }
       const cat = meta.categories.find((c) => c._id === parsed.categoryId);
+      const pm = meta.paymentMethods.find((p) => p._id === parsed.paymentMethodId) || meta.paymentMethods[0];
+      const acc = (data?.accounts || []).find((a) => a._id === parsed.accountId) || data?.accounts?.[0];
+      const txType = parsed.type || 'expense';
+      const entryTitle = parsed.title || cat?.name || 'Quick Expense';
+      const txDate = parsed.transactionDate || toInputDate(new Date());
+
+      // Optimistically clear bar & reflect entry immediately without blocking UI
+      setQuickInput('');
+      if (data) {
+        const isExpense = txType === 'expense';
+        const isIncome = txType === 'income';
+        const balDelta = isIncome ? amt : isExpense ? -amt : 0;
+        const optimisticTx = {
+          _id: `opt_${Date.now()}`,
+          type: txType,
+          title: entryTitle,
+          amount: amt,
+          transactionDate: txDate,
+          categoryId: cat || null,
+          paymentMethodId: pm || null,
+          accountId: acc || null,
+        };
+        const nextTotalBal = (data.totalAccountBalance || 0) + balDelta;
+        const nextCurMonthSpend = (data.curMonthSpend || 0) + (isExpense ? amt : 0);
+        const monthlyBudget = data.monthlyBudget || 0;
+        setData({
+          ...data,
+          todaySpend: (data.todaySpend || 0) + (isExpense ? amt : 0),
+          curMonthSpend: nextCurMonthSpend,
+          totalExpense: (data.totalExpense || 0) + (isExpense ? amt : 0),
+          totalIncome: (data.totalIncome || 0) + (isIncome ? amt : 0),
+          totalAccountBalance: nextTotalBal,
+          budgetLeft: monthlyBudget > 0 ? monthlyBudget - nextCurMonthSpend : 0,
+          budgetPct: monthlyBudget > 0 ? Number(Math.min(999, (nextCurMonthSpend / monthlyBudget) * 100).toFixed(1)) : 0,
+          recentTransactions: [optimisticTx, ...(data.recentTransactions || [])].slice(0, 8),
+        });
+      }
+
       await apiFetch('/api/transactions', {
         method: 'POST',
         body: {
-          type: parsed.type || 'expense',
+          type: txType,
           amount: amt,
-          title: parsed.title || cat?.name || 'Quick Expense',
+          title: entryTitle,
           categoryId: parsed.categoryId || null,
-          paymentMethodId: parsed.paymentMethodId || meta.paymentMethods[0]?._id || null,
-          accountId: parsed.accountId || data?.accounts?.[0]?._id || null,
-          transactionDate: parsed.transactionDate || toInputDate(new Date()),
+          paymentMethodId: pm?._id || null,
+          accountId: acc?._id || null,
+          transactionDate: txDate,
         },
       });
-      setQuickInput('');
-      toast.success(`Saved ${formatDisplayMoney(amt, currency, false)} (${parsed.title || cat?.name || 'Entry'})`);
-      window.dispatchEvent(new Event('hp-data-updated'));
+      toast.success(`Saved ${formatDisplayMoney(amt, currency, false)} (${entryTitle})`);
+      loadDashboard(range, { silent: true });
     } catch (err) {
+      setQuickInput(prevInput);
+      if (prevData) setData(prevData);
       toast.error(err.message || 'Could not save entry');
     } finally {
       setQuickSaving(false);
@@ -90,10 +149,11 @@ export default function DashboardPage() {
 
   useEffect(() => {
     loadDashboard(range);
-    const onRefresh = () => loadDashboard(range);
+    ensureMeta().catch(() => {});
+    const onRefresh = () => loadDashboard(range, { silent: true });
     window.addEventListener('hp-data-updated', onRefresh);
     return () => window.removeEventListener('hp-data-updated', onRefresh);
-  }, [range, loadDashboard]);
+  }, [range, loadDashboard, ensureMeta]);
 
   // Daily reminder smart banner check
   const showReminderBanner = (() => {
@@ -145,13 +205,18 @@ export default function DashboardPage() {
     <div className="space-y-6">
       {/* Header + Date Range Picker */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-          <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
-            {getGreeting(user?.name)} &bull; {dateLabel}
-          </p>
-          <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight mt-0.5">
-            {todayTitle}
-          </h1>
+        <div className="flex items-center gap-3 min-w-0">
+          <Link to="/settings" title="Edit profile photo" className="shrink-0">
+            <UserAvatar user={user} size={40} />
+          </Link>
+          <div className="min-w-0">
+            <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400 truncate">
+              {getGreeting(user?.name)} &bull; {dateLabel}
+            </p>
+            <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight mt-0.5 truncate">
+              {todayTitle}
+            </h1>
+          </div>
         </div>
 
         <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0">
@@ -315,7 +380,9 @@ export default function DashboardPage() {
                   </div>
                   {(() => {
                     const days = Math.max(7, new Date().getDate());
-                    const map = new Map((data?.dailyTrend || []).map((d) => [Number(d._id), Number(d.total) || 0]));
+                    const map = new Map(
+                      (data?.dailyTrend || []).map((d) => [Number(d.day ?? d._id), Number(d.amount ?? d.total) || 0])
+                    );
                     const pts = [];
                     for (let i = Math.max(1, days - 11); i <= days; i += 1) pts.push(map.get(i) || 0);
                     const max = Math.max(1, ...pts);
@@ -606,12 +673,25 @@ export default function DashboardPage() {
                                   <Users className="w-3 h-3 text-indigo-500 shrink-0" title="Split expense" />
                                 )}
                               </div>
-                              <div className="text-xs text-zinc-500 dark:text-zinc-400 truncate">
-                                {tx.type === 'transfer'
-                                  ? `${tx.accountId?.name || 'Wallet'} → ${tx.toAccountId?.name || 'Wallet'}`
-                                  : `${tx.categoryId?.name || 'General'} · ${formatRelativeDateLabel(tx.transactionDate)}${
-                                      tx.paymentMethodId?.name ? ` · ${tx.paymentMethodId.name}` : ''
-                                    }`}
+                              <div className="flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400 truncate">
+                                {tx.type === 'transfer' ? (
+                                  <span className="truncate">
+                                    {tx.accountId?.name || 'Wallet'} &rarr; {tx.toAccountId?.name || 'Wallet'}
+                                  </span>
+                                ) : (
+                                  <>
+                                    <span className="truncate">
+                                      {tx.categoryId?.name || 'General'} &middot; {formatRelativeDateLabel(tx.transactionDate)}
+                                    </span>
+                                    {tx.paymentMethodId?.name && (
+                                      <span className="inline-flex items-center gap-1 shrink-0">
+                                        <span>&middot;</span>
+                                        <PaymentMethodVisual method={tx.paymentMethodId} size="xs" />
+                                        <span>{tx.paymentMethodId.name}</span>
+                                      </span>
+                                    )}
+                                  </>
+                                )}
                               </div>
                             </div>
                           </div>

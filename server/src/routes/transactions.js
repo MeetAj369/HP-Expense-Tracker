@@ -449,20 +449,16 @@ router.post('/', async (req, res, next) => {
       return res.status(400).json({ status: 'error', message: 'Transfers require two distinct accounts.' });
     }
 
-    if (d.accountId) {
-      const ownsFrom = await Account.exists({ _id: d.accountId, userId: req.userId });
-      if (!ownsFrom) return res.status(400).json({ status: 'error', message: 'Invalid source account.' });
-    }
-    if (d.toAccountId) {
-      const ownsTo = await Account.exists({ _id: d.toAccountId, userId: req.userId });
-      if (!ownsTo) return res.status(400).json({ status: 'error', message: 'Invalid destination account.' });
-    }
+    const [ownsFrom, ownsTo, duplicate] = await Promise.all([
+      d.accountId ? Account.exists({ _id: d.accountId, userId: req.userId }) : Promise.resolve(true),
+      d.toAccountId ? Account.exists({ _id: d.toAccountId, userId: req.userId }) : Promise.resolve(true),
+      d.clientOfflineId ? Transaction.findOne({ userId: req.userId, clientOfflineId: d.clientOfflineId }).lean() : Promise.resolve(null),
+    ]);
 
-    if (d.clientOfflineId) {
-      const duplicate = await Transaction.findOne({ userId: req.userId, clientOfflineId: d.clientOfflineId });
-      if (duplicate) {
-        return res.status(200).json({ status: 'success', message: 'Transaction already synced.', data: duplicate });
-      }
+    if (d.accountId && !ownsFrom) return res.status(400).json({ status: 'error', message: 'Invalid source account.' });
+    if (d.toAccountId && !ownsTo) return res.status(400).json({ status: 'error', message: 'Invalid destination account.' });
+    if (duplicate) {
+      return res.status(200).json({ status: 'success', message: 'Transaction already synced.', data: duplicate });
     }
 
     const txDate = parseDateSafe(d.transactionDate);
@@ -485,26 +481,31 @@ router.post('/', async (req, res, next) => {
       clientOfflineId: d.clientOfflineId || undefined,
     });
 
-    await applyTransactionBalance(tx, 1);
+    const recurringUpdatePromise =
+      d.recurringId && mongoose.isValidObjectId(d.recurringId)
+        ? RecurringTransaction.findOne({ _id: d.recurringId, userId: req.userId }).then((rec) => {
+            if (rec) {
+              rec.lastRecordedDate = txDate;
+              rec.nextDate = computeNextOccurrence(txDate, rec.frequency, rec.paymentDay);
+              return rec.save();
+            }
+            return null;
+          })
+        : Promise.resolve();
 
-    // If recorded from a recurring/fixed bill, update its next occurrence date
-    if (d.recurringId && mongoose.isValidObjectId(d.recurringId)) {
-      const rec = await RecurringTransaction.findOne({ _id: d.recurringId, userId: req.userId });
-      if (rec) {
-        rec.lastRecordedDate = txDate;
-        rec.nextDate = computeNextOccurrence(txDate, rec.frequency, rec.paymentDay);
-        await rec.save();
-      }
-    }
+    const [, , populated] = await Promise.all([
+      applyTransactionBalance(tx, 1),
+      recurringUpdatePromise,
+      Transaction.findById(tx._id)
+        .populate('categoryId', 'name icon color type')
+        .populate('accountId', 'name icon color type')
+        .populate('toAccountId', 'name icon color')
+        .populate('paymentMethodId', 'name icon')
+        .lean(),
+    ]);
 
-    await checkBudgetThresholdAlerts(req.userId, tx);
-
-    const populated = await Transaction.findById(tx._id)
-      .populate('categoryId', 'name icon color type')
-      .populate('accountId', 'name icon color type')
-      .populate('toAccountId', 'name icon color')
-      .populate('paymentMethodId', 'name icon')
-      .lean();
+    // Check budget threshold alerts in the background so save returns immediately
+    checkBudgetThresholdAlerts(req.userId, tx).catch(() => {});
 
     return res.status(201).json({
       status: 'success',
@@ -553,14 +554,16 @@ router.put('/:id', async (req, res, next) => {
     if (d.splits !== undefined) existing.splits = d.splits;
 
     await existing.save();
-    await applyTransactionBalance(existing, 1);
 
-    const populated = await Transaction.findById(existing._id)
-      .populate('categoryId', 'name icon color type')
-      .populate('accountId', 'name icon color type')
-      .populate('toAccountId', 'name icon color')
-      .populate('paymentMethodId', 'name icon')
-      .lean();
+    const [, populated] = await Promise.all([
+      applyTransactionBalance(existing, 1),
+      Transaction.findById(existing._id)
+        .populate('categoryId', 'name icon color type')
+        .populate('accountId', 'name icon color type')
+        .populate('toAccountId', 'name icon color')
+        .populate('paymentMethodId', 'name icon')
+        .lean(),
+    ]);
 
     return res.json({ status: 'success', message: 'Transaction updated.', data: populated });
   } catch (err) {

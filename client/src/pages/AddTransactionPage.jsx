@@ -1,13 +1,15 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  ChevronLeft, Trash2, Sparkles, Users, Image as ImageIcon, Plus, X, ChevronDown
+  ChevronLeft, Trash2, Sparkles, Users, Image as ImageIcon, Plus, X, ChevronDown, Check
 } from 'lucide-react';
 import DynamicIcon from '../components/DynamicIcon';
 import ConfirmModal from '../components/ConfirmModal';
+import PaymentMethodVisual, { getPaymentMethodMeta } from '../components/PaymentMethodVisual';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { apiFetch } from '../utils/api';
+import { getCachedData, setCachedData } from '../utils/metaCache';
 import { getCurrencyMeta, toInputDate } from '../utils/format';
 import { parseQuickEntry } from '../utils/nlpParser';
 import { enqueueOfflineTransaction } from '../utils/offlineQueue';
@@ -26,18 +28,35 @@ export default function AddTransactionPage() {
   const initialTypeParam = searchParams.get('type');
   const initialFromParam = searchParams.get('from');
 
-  const [categories, setCategories] = useState([]);
-  const [paymentMethods, setPaymentMethods] = useState([]);
-  const [accounts, setAccounts] = useState([]);
+  const cacheScope = user?.id || 'default';
+  const initialMetaCache = getCachedData(cacheScope, 'tx_meta');
+  const initialAccCache = getCachedData(cacheScope, 'tx_accounts') || getCachedData(cacheScope, 'dashboard_this_month')?.accounts || [];
+
+  const [categories, setCategories] = useState(() => initialMetaCache?.categories || []);
+  const [paymentMethods, setPaymentMethods] = useState(() => initialMetaCache?.paymentMethods || []);
+  const [accounts, setAccounts] = useState(() => initialAccCache);
 
   const [type, setType] = useState(
     ['expense', 'income', 'transfer'].includes(initialTypeParam) ? initialTypeParam : 'expense'
   );
   const [amount, setAmount] = useState('');
   const [categoryId, setCategoryId] = useState('');
-  const [paymentMethodId, setPaymentMethodId] = useState('');
-  const [accountId, setAccountId] = useState('');
-  const [toAccountId, setToAccountId] = useState('');
+  const [paymentMethodId, setPaymentMethodId] = useState(() => {
+    const pms = initialMetaCache?.paymentMethods || [];
+    const upi = pms.find((p) => p.name.toLowerCase() === 'upi') || pms[0];
+    return !editId && !recurringId && upi ? upi._id : '';
+  });
+  const [accountId, setAccountId] = useState(() => {
+    if (editId || recurringId) return '';
+    const pref = initialFromParam && initialAccCache.find((a) => a._id === initialFromParam);
+    return pref ? pref._id : initialAccCache[0]?._id || '';
+  });
+  const [toAccountId, setToAccountId] = useState(() => {
+    if (editId || recurringId) return '';
+    const pref = initialFromParam && initialAccCache.find((a) => a._id === initialFromParam);
+    if (pref) return initialAccCache.find((a) => a._id !== pref._id)?._id || '';
+    return initialAccCache[1]?._id || '';
+  });
   const [title, setTitle] = useState('');
   const [merchant, setMerchant] = useState('');
   const [note, setNote] = useState('');
@@ -70,19 +89,21 @@ export default function AddTransactionPage() {
         setCategories(cats);
         setPaymentMethods(pms);
         setAccounts(accs);
+        setCachedData(cacheScope, 'tx_meta', { categories: cats, paymentMethods: pms });
+        setCachedData(cacheScope, 'tx_accounts', accs);
 
-        // Sensible defaults for fresh entry
+        // Sensible defaults for fresh entry (only fill if still unset so quick user clicks aren't overridden)
         if (!editId && !recurringId) {
           const upiPm = pms.find((p) => p.name.toLowerCase() === 'upi') || pms[0];
-          if (upiPm) setPaymentMethodId(upiPm._id);
+          if (upiPm) setPaymentMethodId((prev) => prev || upiPm._id);
           const preferredAcc = initialFromParam && accs.find((a) => a._id === initialFromParam);
           if (preferredAcc) {
-            setAccountId(preferredAcc._id);
+            setAccountId((prev) => prev || preferredAcc._id);
             const other = accs.find((a) => a._id !== preferredAcc._id);
-            if (other) setToAccountId(other._id);
+            if (other) setToAccountId((prev) => prev || other._id);
           } else {
-            if (accs[0]) setAccountId(accs[0]._id);
-            if (accs[1]) setToAccountId(accs[1]._id);
+            if (accs[0]) setAccountId((prev) => prev || accs[0]._id);
+            if (accs[1]) setToAccountId((prev) => prev || accs[1]._id);
           }
 
           if (initialQuickParam) {
@@ -142,7 +163,7 @@ export default function AddTransactionPage() {
     return () => {
       mounted = false;
     };
-  }, [editId, recurringId, recurringDateParam, initialQuickParam, initialFromParam, toast]);
+  }, [editId, recurringId, recurringDateParam, initialQuickParam, initialFromParam, cacheScope, toast]);
 
   const filteredCategories = useMemo(() => {
     return categories.filter((c) => c.type === type || c.type === 'both');
@@ -401,27 +422,36 @@ export default function AddTransactionPage() {
           </div>
         )}
 
-        {/* Payment Method Pills (Hidden for Transfer) */}
+        {/* Payment Method Visual Cards (Hidden for Transfer) */}
         {type !== 'transfer' && (
           <div>
             <label className="block text-xs font-semibold text-zinc-500 dark:text-zinc-400 mb-2">Payment Method</label>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
               {paymentMethods.map((pm) => {
                 const selected = paymentMethodId === pm._id;
+                const meta = getPaymentMethodMeta(pm);
                 return (
                   <button
                     key={pm._id}
                     type="button"
                     aria-pressed={selected}
                     onClick={() => setPaymentMethodId(selected ? '' : pm._id)}
-                    className={`flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border text-xs font-semibold transition ${
+                    className={`relative flex items-center gap-2.5 px-3 py-2.5 rounded-2xl border text-left transition ${
                       selected
-                        ? 'border-emerald-500 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-                        : 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300'
+                        ? 'hp-accent-border hp-accent-soft ring-1 ring-inset ring-emerald-500/20 shadow-xs'
+                        : 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700'
                     }`}
                   >
-                    <DynamicIcon name={pm.icon} className="w-3.5 h-3.5 shrink-0" />
-                    <span className="truncate">{pm.name}</span>
+                    <PaymentMethodVisual method={pm} size="md" />
+                    <div className="min-w-0 flex-1">
+                      <div className="text-xs font-bold truncate leading-tight">{pm.name}</div>
+                      <div className="text-[10px] text-zinc-400 truncate mt-0.5">{meta.tagline}</div>
+                    </div>
+                    {selected && (
+                      <span className="w-4 h-4 rounded-full hp-accent-btn flex items-center justify-center shrink-0">
+                        <Check className="w-2.5 h-2.5" />
+                      </span>
+                    )}
                   </button>
                 );
               })}

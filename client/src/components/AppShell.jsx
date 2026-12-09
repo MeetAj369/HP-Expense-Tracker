@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import BrandLogo from './BrandLogo';
 import CommandPalette from './CommandPalette';
+import UserAvatar from './UserAvatar';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { apiFetch } from '../utils/api';
@@ -204,14 +205,7 @@ export default function AppShell({ children }) {
         <div className="p-3 border-t border-zinc-100 dark:border-zinc-800/80">
           <div className={`flex items-center gap-2.5 ${collapsed ? 'justify-center' : 'justify-between'}`}>
             <Link to="/settings" className="flex items-center gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-full bg-gradient-to-br from-emerald-500 to-indigo-500 text-white font-bold text-xs flex items-center justify-center shrink-0">
-                {(user?.name || 'HP')
-                  .split(' ')
-                  .map((w) => w[0])
-                  .slice(0, 2)
-                  .join('')
-                  .toUpperCase()}
-              </div>
+              <UserAvatar user={user} size={32} />
               {!collapsed && (
                 <div className="min-w-0">
                   <div className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 truncate">{user?.name}</div>
@@ -466,14 +460,7 @@ export default function AppShell({ children }) {
                 to="/settings"
                 className="flex items-center gap-2.5 p-2.5 mb-3 rounded-2xl bg-zinc-50 dark:bg-zinc-900/90 border border-zinc-200/80 dark:border-zinc-800"
               >
-                <div className="w-8 h-8 rounded-full bg-gradient-to-br from-emerald-500 to-indigo-500 text-white font-bold text-xs flex items-center justify-center shrink-0">
-                  {(user?.name || 'HP')
-                    .split(' ')
-                    .map((w) => w[0])
-                    .slice(0, 2)
-                    .join('')
-                    .toUpperCase()}
-                </div>
+                <UserAvatar user={user} size={34} />
                 <div className="min-w-0 flex-1">
                   <div className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 truncate">{user?.name}</div>
                   <div className="text-[11px] text-zinc-400 truncate">{user?.email}</div>

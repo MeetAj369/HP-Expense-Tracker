@@ -20,6 +20,15 @@ const profileSchema = z.object({
   currency: z.enum(['INR', 'USD', 'EUR', 'GBP', 'AED', 'SGD', 'AUD', 'CAD', 'JPY']).optional(),
   monthlyBudget: z.coerce.number().min(0).optional(),
   themePreference: z.enum(['system', 'light', 'dark']).optional(),
+  profilePhoto: z
+    .string()
+    .max(1_000_000, 'Profile photo must be smaller than 1 MB.')
+    .refine(
+      (v) => v === '' || /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(v) || /^https:\/\//i.test(v),
+      'Unsupported image format.'
+    )
+    .optional(),
+  avatarPreset: z.enum(['emerald', 'sky', 'indigo', 'amber', 'rose', 'slate']).optional(),
   dailyReminder: z
     .object({
       enabled: z.boolean(),
@@ -59,6 +68,8 @@ router.patch('/profile', async (req, res, next) => {
       }
     }
     if (d.themePreference !== undefined) user.themePreference = d.themePreference;
+    if (d.profilePhoto !== undefined) user.profilePhoto = d.profilePhoto;
+    if (d.avatarPreset !== undefined) user.avatarPreset = d.avatarPreset;
     if (d.dailyReminder !== undefined) user.dailyReminder = d.dailyReminder;
 
     await user.save();

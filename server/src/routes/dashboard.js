@@ -88,6 +88,8 @@ router.get('/summary', async (req, res, next) => {
       goals,
       splitTxs,
       unreadCount,
+      recordedThisMonthTxs,
+      catSpendThisMonth,
     ] = await Promise.all([
       Transaction.aggregate([
         { $match: { userId, type: { $in: ['income', 'expense'] }, transactionDate: { $gte: from, $lte: to } } },
@@ -185,6 +187,23 @@ router.get('/summary', async (req, res, next) => {
         .select('title transactionDate splits')
         .lean(),
       Notification.countDocuments({ userId, isRead: false }),
+      Transaction.find({
+        userId,
+        recurringId: { $ne: null },
+        transactionDate: { $gte: startOfCurMonth, $lte: endOfCurMonth },
+      })
+        .select('recurringId')
+        .lean(),
+      Transaction.aggregate([
+        {
+          $match: {
+            userId,
+            type: 'expense',
+            transactionDate: { $gte: startOfCurMonth, $lte: endOfCurMonth },
+          },
+        },
+        { $group: { _id: '$categoryId', total: { $sum: '$amount' } } },
+      ]),
     ]);
 
     const periodMap = Object.fromEntries(periodAgg.map((r) => [r._id, r]));
@@ -213,15 +232,7 @@ router.get('/summary', async (req, res, next) => {
     in30Days.setDate(in30Days.getDate() + 30);
     in30Days.setHours(23, 59, 59, 999);
 
-    const recordedThisMonthIds = new Set(
-      (
-        await Transaction.find({
-          userId,
-          recurringId: { $ne: null },
-          transactionDate: { $gte: startOfCurMonth, $lte: endOfCurMonth },
-        }).select('recurringId')
-      ).map((t) => String(t.recurringId))
-    );
+    const recordedThisMonthIds = new Set(recordedThisMonthTxs.map((t) => String(t.recurringId)));
 
     const upcomingPayments = fixedExpenses
       .filter((r) => new Date(r.nextDate) <= in30Days || recordedThisMonthIds.has(String(r._id)))
@@ -233,16 +244,6 @@ router.get('/summary', async (req, res, next) => {
       }));
 
     // Budgets with current-month spending per category
-    const catSpendThisMonth = await Transaction.aggregate([
-      {
-        $match: {
-          userId,
-          type: 'expense',
-          transactionDate: { $gte: startOfCurMonth, $lte: endOfCurMonth },
-        },
-      },
-      { $group: { _id: '$categoryId', total: { $sum: '$amount' } } },
-    ]);
     const catSpendMap = Object.fromEntries(catSpendThisMonth.map((c) => [String(c._id), roundMoney(c.total)]));
 
     const overallBudgetDoc = budgets.find((b) => !b.categoryId);

@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 
 const ThemeContext = createContext(null);
 const THEME_KEY = 'hp_theme_pref';
@@ -17,6 +17,26 @@ function resolveSystemDark() {
   return window.matchMedia('(prefers-color-scheme: dark)').matches;
 }
 
+function applyThemeToDom(effective) {
+  if (typeof document === 'undefined') return;
+  const root = document.documentElement;
+  const isDark = effective === 'dark';
+  root.classList.toggle('dark', isDark);
+  root.style.colorScheme = isDark ? 'dark' : 'light';
+
+  const metas = document.querySelectorAll('meta[name="theme-color"]');
+  metas.forEach((m) => {
+    if (!m.media) {
+      m.setAttribute('content', isDark ? '#09090b' : '#fafafa');
+    }
+  });
+}
+
+function applyAccentToDom(accent) {
+  if (typeof document === 'undefined') return;
+  document.documentElement.dataset.accent = accent;
+}
+
 export function ThemeProvider({ children }) {
   const [themePreference, setThemePreferenceState] = useState(() => {
     return localStorage.getItem(THEME_KEY) || 'system';
@@ -33,8 +53,12 @@ export function ThemeProvider({ children }) {
   useEffect(() => {
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
     const onChange = (e) => setSystemDark(e.matches);
-    mq.addEventListener('change', onChange);
-    return () => mq.removeEventListener('change', onChange);
+    if (mq.addEventListener) mq.addEventListener('change', onChange);
+    else if (mq.addListener) mq.addListener(onChange);
+    return () => {
+      if (mq.removeEventListener) mq.removeEventListener('change', onChange);
+      else if (mq.removeListener) mq.removeListener(onChange);
+    };
   }, []);
 
   const effectiveTheme = useMemo(() => {
@@ -43,46 +67,36 @@ export function ThemeProvider({ children }) {
     return systemDark ? 'dark' : 'light';
   }, [themePreference, systemDark]);
 
-  useEffect(() => {
-    const root = document.documentElement;
-    if (effectiveTheme === 'dark') {
-      root.classList.add('dark');
-    } else {
-      root.classList.remove('dark');
-    }
-
-    // Update theme-color & iOS status bar seamlessly for standalone PWAs
-    const metas = document.querySelectorAll('meta[name="theme-color"]');
-    metas.forEach((m) => {
-      if (!m.media) {
-        m.setAttribute('content', effectiveTheme === 'dark' ? '#09090b' : '#fafafa');
-      }
-    });
+  useLayoutEffect(() => {
+    applyThemeToDom(effectiveTheme);
   }, [effectiveTheme]);
 
-  useEffect(() => {
-    document.documentElement.dataset.accent = accentPalette;
+  useLayoutEffect(() => {
+    applyAccentToDom(accentPalette);
   }, [accentPalette]);
 
-  const setThemePreference = (nextPref) => {
+  const setThemePreference = useCallback((nextPref) => {
     const valid = ['system', 'light', 'dark'].includes(nextPref) ? nextPref : 'system';
-    setThemePreferenceState(valid);
+    const nextEffective = valid === 'dark' ? 'dark' : valid === 'light' ? 'light' : resolveSystemDark() ? 'dark' : 'light';
     localStorage.setItem(THEME_KEY, valid);
-  };
+    applyThemeToDom(nextEffective);
+    setThemePreferenceState(valid);
+  }, []);
 
-  const setAccentPalette = (nextAccent) => {
+  const setAccentPalette = useCallback((nextAccent) => {
     const valid = ['emerald', 'sky', 'indigo', 'amber'].includes(nextAccent) ? nextAccent : 'emerald';
-    setAccentPaletteState(valid);
     localStorage.setItem(ACCENT_KEY, valid);
-  };
+    applyAccentToDom(valid);
+    setAccentPaletteState(valid);
+  }, []);
 
-  const togglePrivacyMode = () => {
+  const togglePrivacyMode = useCallback(() => {
     setPrivacyModeState((prev) => {
       const next = !prev;
       localStorage.setItem(PRIVACY_KEY, next ? '1' : '0');
       return next;
     });
-  };
+  }, []);
 
   return (
     <ThemeContext.Provider

@@ -1,15 +1,27 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { apiFetch, getStoredToken, setStoredToken } from '../utils/api';
+import { clearScopedCache } from '../utils/metaCache';
 import { clearOfflineQueue, getOfflineQueue } from '../utils/offlineQueue';
 import { useTheme } from './ThemeContext';
 import { useToast } from './ToastContext';
 
 const AuthContext = createContext(null);
 const BRAND_CACHE_KEY = 'hp_brand_settings_cache';
+const USER_CACHE_KEY = 'hp_user_cache_v1';
+
+function readCachedUser() {
+  try {
+    if (!getStoredToken()) return null;
+    const raw = localStorage.getItem(USER_CACHE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [user, setUser] = useState(readCachedUser);
+  const [loading, setLoading] = useState(() => Boolean(getStoredToken()) && !readCachedUser());
   const [unreadNotifications, setUnreadNotifications] = useState(0);
   const [dbInfo, setDbInfo] = useState(null);
   const [isOnline, setIsOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
@@ -19,13 +31,25 @@ export function AuthProvider({ children }) {
   const toast = useToast();
 
   const applyUserState = useCallback(
-    (u) => {
+    (u, { syncThemeFromServer = false } = {}) => {
       setUser(u);
-      if (u?.themePreference) {
-        setThemePreference(u.themePreference);
+      try {
+        if (u) {
+          localStorage.setItem(USER_CACHE_KEY, JSON.stringify(u));
+          if (u.brandSettings) {
+            localStorage.setItem(BRAND_CACHE_KEY, JSON.stringify(u.brandSettings));
+          }
+        } else {
+          localStorage.removeItem(USER_CACHE_KEY);
+        }
+      } catch {
+        // ignore storage quota errors on very large images
       }
-      if (u?.brandSettings) {
-        localStorage.setItem(BRAND_CACHE_KEY, JSON.stringify(u.brandSettings));
+      // Only adopt server themePreference on initial account sign-in or if this device has no saved preference yet
+      if (u?.themePreference && (syncThemeFromServer || !localStorage.getItem('hp_theme_pref'))) {
+        if (!localStorage.getItem('hp_theme_pref')) {
+          setThemePreference(u.themePreference);
+        }
       }
     },
     [setThemePreference]
@@ -34,6 +58,7 @@ export function AuthProvider({ children }) {
   const refreshUser = useCallback(async () => {
     const token = getStoredToken();
     if (!token) {
+      localStorage.removeItem(USER_CACHE_KEY);
       setUser(null);
       setLoading(false);
       return;
@@ -46,6 +71,8 @@ export function AuthProvider({ children }) {
     } catch (err) {
       if (err.status === 401) {
         setStoredToken('');
+        localStorage.removeItem(USER_CACHE_KEY);
+        clearScopedCache();
         setUser(null);
       }
     } finally {
@@ -111,6 +138,7 @@ export function AuthProvider({ children }) {
       method: 'POST',
       body: { email, password },
     });
+    clearScopedCache();
     setStoredToken(res.data.token);
     applyUserState(res.data.user);
     return res.data.user;
@@ -121,6 +149,7 @@ export function AuthProvider({ children }) {
       method: 'POST',
       body: payload,
     });
+    clearScopedCache();
     setStoredToken(res.data.token);
     applyUserState(res.data.user);
     return res.data.user;
@@ -128,6 +157,8 @@ export function AuthProvider({ children }) {
 
   const logout = () => {
     setStoredToken('');
+    localStorage.removeItem(USER_CACHE_KEY);
+    clearScopedCache();
     setUser(null);
     setUnreadNotifications(0);
   };
