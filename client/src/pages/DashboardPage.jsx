@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Plus, ArrowUpRight, ArrowDownRight, Wallet, ShieldCheck,
-  Repeat, CheckCircle2, ChevronRight, Sparkles, BellRing, Zap, X, Users, PieChart, Target
+  Repeat, CheckCircle2, ChevronRight, ChevronDown, Sparkles, BellRing, Zap, X, Users, PieChart, Target
 } from 'lucide-react';
 import DynamicIcon from '../components/DynamicIcon';
 import ChartCanvas from '../components/ChartCanvas';
@@ -41,6 +41,15 @@ export default function DashboardPage() {
   const [quickSaving, setQuickSaving] = useState(false);
   const [metaCache, setMetaCache] = useState(() => getCachedData(cacheScope, 'tx_meta'));
   const [guideDismissed, setGuideDismissed] = useState(() => localStorage.getItem('hp_setup_dismissed') === '1');
+  const [showInsights, setShowInsights] = useState(() => localStorage.getItem('hp_dash_insights') === '1');
+
+  const toggleInsights = () => {
+    setShowInsights((prev) => {
+      const next = !prev;
+      localStorage.setItem('hp_dash_insights', next ? '1' : '0');
+      return next;
+    });
+  };
 
   const ensureMeta = useCallback(async () => {
     if (metaCache?.categories?.length && metaCache?.paymentMethods?.length) {
@@ -296,7 +305,7 @@ export default function DashboardPage() {
                 type="text"
                 value={quickInput}
                 onChange={(e) => setQuickInput(e.target.value)}
-                placeholder='Quick log: "250 coffee upi" or "+15000 salary"'
+                placeholder='Type e.g. "250 lunch upi" or tap a quick item below'
                 aria-label="Quick expense entry"
                 className="flex-1 min-w-0 bg-transparent text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none px-1"
               />
@@ -309,7 +318,7 @@ export default function DashboardPage() {
               </button>
             </form>
 
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
               {QUICK_STARTER_CHIPS.map((chip) => (
                 <button
                   key={chip.label}
@@ -371,10 +380,10 @@ export default function DashboardPage() {
             </div>
           )}
 
-          {/* Hero Row: Monthly Budget Progress + Quick KPI Cards + Financial Health Pulse */}
+          {/* Clean 2-Card Summary Grid (Understand Money in Seconds) */}
           <div className="grid lg:grid-cols-12 gap-4 hp-animate-in">
-            {/* Primary Budget & Spend Hero Card */}
-            <div className="lg:col-span-5 rounded-3xl bg-white dark:bg-[#121217] hp-hero-surface border border-zinc-200 dark:border-zinc-800 ring-1 ring-inset ring-black/5 dark:ring-white/5 p-5 shadow-xs flex flex-col justify-between">
+            {/* Primary Spend & Budget Hero Card */}
+            <div className="lg:col-span-6 rounded-3xl bg-white dark:bg-[#121217] hp-hero-surface border border-zinc-200 dark:border-zinc-800 ring-1 ring-inset ring-black/5 dark:ring-white/5 p-5 shadow-xs flex flex-col justify-between">
               <div>
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
@@ -389,7 +398,7 @@ export default function DashboardPage() {
                       }`}
                     >
                       {data.expenseChangePct <= 0 ? <ArrowDownRight className="w-3 h-3" /> : <ArrowUpRight className="w-3 h-3" />}
-                      {Math.abs(data.expenseChangePct)}% vs prev
+                      {Math.abs(data.expenseChangePct)}% vs last month
                     </span>
                   )}
                 </div>
@@ -459,10 +468,9 @@ export default function DashboardPage() {
                 )}
               </div>
 
-              {/* Quick Pair inside Hero + Primary CTA */}
               <div className="mt-5 pt-4 border-t border-zinc-100 dark:border-zinc-800/80 grid grid-cols-2 gap-3">
                 <div className="p-3 rounded-2xl bg-zinc-50 dark:bg-zinc-900/70">
-                  <div className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Today</div>
+                  <div className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Spent today</div>
                   <div className="text-lg font-bold tabular-nums mt-0.5">{formatDisplayMoney(data?.todaySpend || 0, currency, privacyMode)}</div>
                 </div>
                 <Link
@@ -470,7 +478,7 @@ export default function DashboardPage() {
                   className="p-3 rounded-2xl bg-zinc-50 dark:bg-zinc-900/70 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition"
                 >
                   <div className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 flex items-center justify-between">
-                    <span>Fixed / month</span>
+                    <span>Monthly Bills</span>
                     <ChevronRight className="w-3.5 h-3.5" />
                   </div>
                   <div className="text-lg font-bold tabular-nums mt-0.5">{formatDisplayMoney(data?.fixedMonthlyCommitment || 0, currency, privacyMode)}</div>
@@ -478,100 +486,43 @@ export default function DashboardPage() {
               </div>
             </div>
 
-            {/* 4 Key Fintech Metric Tiles */}
-            <div className="lg:col-span-4 grid grid-cols-2 gap-3.5 min-w-0">
-              <div className="min-w-0 rounded-3xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800 p-3.5 sm:p-4 flex flex-col justify-between">
-                <div className="flex items-center justify-between gap-1.5">
-                  <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400 truncate">Total Balance</span>
-                  <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
-                    <Wallet className="w-4 h-4" />
-                  </div>
-                </div>
-                <div className="mt-3 min-w-0">
-                  <div className="font-display font-bold text-base min-[380px]:text-lg sm:text-xl tabular-nums truncate">
+            {/* Balance & Cashflow Summary Card */}
+            <div className="lg:col-span-6 rounded-3xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800 p-5 shadow-xs flex flex-col justify-between">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <span className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                    Total Wallet Balance
+                  </span>
+                  <div className="font-display font-extrabold text-3xl sm:text-4xl tabular-nums mt-2">
                     {formatDisplayMoney(data?.totalAccountBalance || 0, currency, privacyMode)}
                   </div>
-                  <Link to="/accounts" className="text-[11px] text-indigo-600 dark:text-indigo-400 font-medium hover:underline truncate block">
-                    {data?.accounts?.length || 0} active wallets &rarr;
+                  <Link to="/accounts" className="inline-flex items-center gap-1 text-xs font-semibold hp-accent-text hover:underline mt-1">
+                    Across {data?.accounts?.length || 0} wallets &rarr;
                   </Link>
                 </div>
-              </div>
-
-              <div className="min-w-0 rounded-3xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800 p-3.5 sm:p-4 flex flex-col justify-between">
-                <div className="flex items-center justify-between gap-1.5">
-                  <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400 truncate">Income</span>
-                  <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-                    <ArrowUpRight className="w-4 h-4" />
-                  </div>
-                </div>
-                <div className="mt-3 min-w-0">
-                  <div className="font-display font-bold text-base min-[380px]:text-lg sm:text-xl text-emerald-600 dark:text-emerald-400 tabular-nums truncate">
-                    {formatDisplayMoney(data?.totalIncome || 0, currency, privacyMode)}
-                  </div>
-                  <span className="text-[11px] text-zinc-400 block truncate">Selected range</span>
+                <div className="w-10 h-10 rounded-2xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                  <Wallet className="w-5 h-5" />
                 </div>
               </div>
 
-              <div className="min-w-0 rounded-3xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800 p-3.5 sm:p-4 flex flex-col justify-between">
-                <div className="flex items-center justify-between gap-1.5">
-                  <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400 truncate">Period Spend</span>
-                  <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
-                    <ArrowDownRight className="w-4 h-4" />
+              <div className="mt-5 pt-4 border-t border-zinc-100 dark:border-zinc-800/80 grid grid-cols-3 gap-2.5">
+                <div className="min-w-0 p-2.5 sm:p-3 rounded-2xl bg-emerald-500/8 border border-emerald-500/15">
+                  <div className="text-[11px] font-medium text-emerald-700 dark:text-emerald-300 truncate">Money In</div>
+                  <div className="font-display font-bold text-sm sm:text-base text-emerald-600 dark:text-emerald-400 tabular-nums truncate mt-0.5">
+                    +{formatDisplayMoney(data?.totalIncome || 0, currency, privacyMode)}
                   </div>
                 </div>
-                <div className="mt-3 min-w-0">
-                  <div className="font-display font-bold text-base min-[380px]:text-lg sm:text-xl text-rose-600 dark:text-rose-400 tabular-nums truncate">
-                    {formatDisplayMoney(data?.totalExpense || 0, currency, privacyMode)}
-                  </div>
-                  <span className="text-[11px] text-zinc-400 block truncate">Net {formatDisplayMoney(data?.netCashflow || 0, currency, privacyMode)}</span>
-                </div>
-              </div>
-
-              <div className="min-w-0 rounded-3xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800 p-3.5 sm:p-4 flex flex-col justify-between">
-                <div className="flex items-center justify-between gap-1.5">
-                  <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400 truncate">Safe / Day</span>
-                  <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
-                    <Sparkles className="w-4 h-4" />
+                <div className="min-w-0 p-2.5 sm:p-3 rounded-2xl bg-rose-500/8 border border-rose-500/15">
+                  <div className="text-[11px] font-medium text-rose-700 dark:text-rose-300 truncate">Money Out</div>
+                  <div className="font-display font-bold text-sm sm:text-base text-rose-600 dark:text-rose-400 tabular-nums truncate mt-0.5">
+                    -{formatDisplayMoney(data?.totalExpense || 0, currency, privacyMode)}
                   </div>
                 </div>
-                <div className="mt-3 min-w-0">
-                  <div className="font-display font-bold text-base min-[380px]:text-lg sm:text-xl tabular-nums truncate">
-                    {formatDisplayMoney(data?.healthPulse?.safeToSpendDaily || 0, currency, privacyMode)}
+                <div className="min-w-0 p-2.5 sm:p-3 rounded-2xl bg-zinc-100/80 dark:bg-zinc-900/90 border border-zinc-200/70 dark:border-zinc-800">
+                  <div className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 truncate">Net Saved</div>
+                  <div className="font-display font-bold text-sm sm:text-base tabular-nums truncate mt-0.5">
+                    {formatDisplayMoney(data?.netCashflow || 0, currency, privacyMode)}
                   </div>
-                  <span className="text-[11px] text-zinc-400 block truncate">{data?.healthPulse?.remainingDays || 0} days left</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Unique WealthPulse Financial Health Card */}
-            <div className="lg:col-span-3 rounded-3xl hp-wealth-card text-white p-5 flex flex-col justify-between">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold uppercase tracking-wider text-white/80">WealthPulse Score</span>
-                <ShieldCheck className="w-4 h-4 text-white/80" />
-              </div>
-
-              <div className="my-3 flex items-end gap-3">
-                <div className="font-display font-extrabold text-5xl tabular-nums leading-none">
-                  {data?.healthPulse?.score || 0}
-                </div>
-                <div className="pb-1">
-                  <div className="text-xs font-semibold text-white/80">/ 100</div>
-                  <div className="text-sm font-bold">{data?.healthPulse?.tier || 'Healthy'}</div>
-                </div>
-              </div>
-
-              <div className="space-y-1.5 text-xs text-white/85 pt-3 border-t border-white/15">
-                <div className="flex justify-between">
-                  <span>Savings Rate</span>
-                  <strong className="tabular-nums">{data?.healthPulse?.savingsRate || 0}%</strong>
-                </div>
-                <div className="flex justify-between">
-                  <span>Daily Burn</span>
-                  <strong className="tabular-nums">{formatDisplayMoney(data?.healthPulse?.dailyBurnRate || 0, currency, privacyMode)}/d</strong>
-                </div>
-                <div className="flex justify-between">
-                  <span>Owed via Splits</span>
-                  <strong className="tabular-nums">{formatDisplayMoney(data?.pendingSplitsTotal || 0, currency, privacyMode)}</strong>
                 </div>
               </div>
             </div>
@@ -602,7 +553,7 @@ export default function DashboardPage() {
                   </div>
 
                   <div className="rounded-3xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800 divide-y divide-zinc-100 dark:divide-zinc-800/80">
-                    {data.upcomingPayments.map((item) => (
+                    {data.upcomingPayments.slice(0, 3).map((item) => (
                       <div key={item._id} className="p-3.5 sm:p-4 flex items-center justify-between gap-3">
                         <div className="flex items-center gap-3 min-w-0">
                           <div
@@ -741,54 +692,16 @@ export default function DashboardPage() {
               </section>
             </div>
 
-            {/* Right Column: Charts, Smart Insights & Goals */}
+            {/* Right Column: Where Money Went & Savings Goals */}
             <div className="lg:col-span-5 space-y-5 min-w-0">
-              {/* Smart Money Insights */}
-              {data?.smartInsights?.length > 0 && (
-                <div className="rounded-3xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800 p-4 space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                      Money Intelligence
-                    </h2>
-                    <Link to="/analytics" className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:underline">
-                      Simulator &rarr;
-                    </Link>
-                  </div>
-                  {data.smartInsights.map((ins, i) => (
-                    <div
-                      key={i}
-                      className="p-3 rounded-2xl bg-zinc-50 dark:bg-zinc-900/70 border border-zinc-100 dark:border-zinc-800/80"
-                    >
-                      <div className="text-xs font-bold text-zinc-900 dark:text-zinc-100">{ins.title}</div>
-                      <div className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">{ins.detail}</div>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {/* 6-Month Cashflow Chart */}
-              {monthlyChartData && (
-                <div className="rounded-3xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800 p-4">
-                  <div className="flex items-center justify-between mb-3">
-                    <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                      Income vs Expenses
-                    </h2>
-                    <Link to="/analytics" className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:underline">
-                      Deep Dive
-                    </Link>
-                  </div>
-                  <ChartCanvas type="bar" data={monthlyChartData} height={200} />
-                </div>
-              )}
-
               {/* Spending by Category Donut (or Clean Preview Empty State) */}
               <div className="rounded-3xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800 p-4">
                 <div className="flex items-center justify-between mb-3">
                   <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                    Category Mix
+                    Where Money Went
                   </h2>
                   <Link to="/stats" className="text-xs font-semibold hp-accent-text hover:underline">
-                    Monthly Stats
+                    Breakdown &rarr;
                   </Link>
                 </div>
                 {categoryChartData ? (
@@ -853,6 +766,99 @@ export default function DashboardPage() {
                 )}
               </div>
             </div>
+          </div>
+
+          {/* Progressive Disclosure Toggle: Detailed Health Score, Tips & 6-Month Chart */}
+          <div className="space-y-4">
+            <button
+              type="button"
+              onClick={toggleInsights}
+              className="w-full rounded-2xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800 px-4 py-3 flex items-center justify-between gap-3 hover:border-emerald-500/40 transition"
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-xl hp-accent-soft flex items-center justify-center shrink-0">
+                  <Sparkles className="w-4 h-4" />
+                </div>
+                <div className="text-left min-w-0">
+                  <div className="text-xs sm:text-sm font-bold text-zinc-900 dark:text-zinc-100 truncate">
+                    {showInsights ? 'Hide Detailed Insights & Trends' : 'View Financial Health Score, Tips & 6-Month Trends'}
+                  </div>
+                  <div className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                    Health score {data?.healthPulse?.score || 0}/100 ({data?.healthPulse?.tier || 'Healthy'}) &middot; Safe/day {formatDisplayMoney(data?.healthPulse?.safeToSpendDaily || 0, currency, privacyMode)}
+                  </div>
+                </div>
+              </div>
+              <ChevronDown className={`w-4 h-4 text-zinc-400 shrink-0 transition-transform ${showInsights ? 'rotate-180' : ''}`} />
+            </button>
+
+            {showInsights && (
+              <div className="grid lg:grid-cols-12 gap-4 hp-animate-in">
+                <div className="lg:col-span-4 rounded-3xl hp-wealth-card text-white p-5 flex flex-col justify-between">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold uppercase tracking-wider text-white/80">Financial Health</span>
+                    <ShieldCheck className="w-4 h-4 text-white/80" />
+                  </div>
+                  <div className="my-3 flex items-end gap-3">
+                    <div className="font-display font-extrabold text-5xl tabular-nums leading-none">
+                      {data?.healthPulse?.score || 0}
+                    </div>
+                    <div className="pb-1">
+                      <div className="text-xs font-semibold text-white/80">/ 100</div>
+                      <div className="text-sm font-bold">{data?.healthPulse?.tier || 'Healthy'}</div>
+                    </div>
+                  </div>
+                  <div className="space-y-1.5 text-xs text-white/85 pt-3 border-t border-white/15">
+                    <div className="flex justify-between">
+                      <span>Safe to Spend / Day</span>
+                      <strong className="tabular-nums">{formatDisplayMoney(data?.healthPulse?.safeToSpendDaily || 0, currency, privacyMode)}</strong>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Savings Rate</span>
+                      <strong className="tabular-nums">{data?.healthPulse?.savingsRate || 0}%</strong>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Daily Average</span>
+                      <strong className="tabular-nums">{formatDisplayMoney(data?.healthPulse?.dailyBurnRate || 0, currency, privacyMode)}/d</strong>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Owed via Splits</span>
+                      <strong className="tabular-nums">{formatDisplayMoney(data?.pendingSplitsTotal || 0, currency, privacyMode)}</strong>
+                    </div>
+                  </div>
+                </div>
+
+                {monthlyChartData && (
+                  <div className="lg:col-span-5 rounded-3xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800 p-4">
+                    <div className="flex items-center justify-between mb-3">
+                      <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                        6-Month Income vs Expenses
+                      </h2>
+                      <Link to="/analytics" className="text-xs font-semibold hp-accent-text hover:underline">
+                        Full Analytics &rarr;
+                      </Link>
+                    </div>
+                    <ChartCanvas type="bar" data={monthlyChartData} height={200} />
+                  </div>
+                )}
+
+                {data?.smartInsights?.length > 0 && (
+                  <div className="lg:col-span-3 rounded-3xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800 p-4 space-y-2.5">
+                    <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                      Quick Insights
+                    </h2>
+                    {data.smartInsights.map((ins, i) => (
+                      <div
+                        key={i}
+                        className="p-3 rounded-2xl bg-zinc-50 dark:bg-zinc-900/70 border border-zinc-100 dark:border-zinc-800/80"
+                      >
+                        <div className="text-xs font-bold text-zinc-900 dark:text-zinc-100">{ins.title}</div>
+                        <div className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">{ins.detail}</div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </>
       )}

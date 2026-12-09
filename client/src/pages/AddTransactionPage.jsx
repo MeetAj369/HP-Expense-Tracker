@@ -65,8 +65,11 @@ export default function AddTransactionPage() {
   const [receiptDataUrl, setReceiptDataUrl] = useState('');
   const [splits, setSplits] = useState([]);
   const [showSplits, setShowSplits] = useState(false);
+  const [categoryManuallyPicked, setCategoryManuallyPicked] = useState(false);
+  const [showAllCategories, setShowAllCategories] = useState(false);
+  const [showAllPaymentMethods, setShowAllPaymentMethods] = useState(false);
+  const [showExtras, setShowExtras] = useState(Boolean(initialQuickParam));
 
-  const [showQuickEntry, setShowQuickEntry] = useState(Boolean(initialQuickParam));
   const [quickText, setQuickText] = useState(initialQuickParam || '');
   const [pageTitle, setPageTitle] = useState('Add Transaction');
   const [saving, setSaving] = useState(false);
@@ -138,7 +141,9 @@ export default function AddTransactionPage() {
             setToAccountId(tx.toAccountId?._id || tx.toAccountId || '');
             setReceiptDataUrl(tx.receiptDataUrl || '');
             setSplits(tx.splits || []);
+            if (tx.categoryId) setCategoryManuallyPicked(true);
             if (tx.splits?.length) setShowSplits(true);
+            if (tx.note || tx.receiptDataUrl || tx.splits?.length) setShowExtras(true);
           }
         } else if (recurringId) {
           const recRes = await apiFetch(`/api/recurring/${recurringId}`);
@@ -169,6 +174,47 @@ export default function AddTransactionPage() {
   const filteredCategories = useMemo(() => {
     return categories.filter((c) => c.type === type || c.type === 'both');
   }, [categories, type]);
+
+  const visibleCategories = useMemo(() => {
+    if (showAllCategories || filteredCategories.length <= 6) return filteredCategories;
+    const topSix = filteredCategories.slice(0, 6);
+    if (categoryId && !topSix.some((c) => c._id === categoryId)) {
+      const active = filteredCategories.find((c) => c._id === categoryId);
+      if (active) return [active, ...topSix.slice(0, 5)];
+    }
+    return topSix;
+  }, [filteredCategories, showAllCategories, categoryId]);
+
+  const visiblePaymentMethods = useMemo(() => {
+    const preferredOrder = ['upi', 'cash', 'debit card', 'credit card'];
+    const sorted = [...paymentMethods].sort((a, b) => {
+      const ia = preferredOrder.indexOf(a.name.toLowerCase());
+      const ib = preferredOrder.indexOf(b.name.toLowerCase());
+      return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+    });
+    if (showAllPaymentMethods || sorted.length <= 4) return sorted;
+    const topFour = sorted.slice(0, 4);
+    if (paymentMethodId && !topFour.some((p) => p._id === paymentMethodId)) {
+      const active = sorted.find((p) => p._id === paymentMethodId);
+      if (active) return [active, ...topFour.slice(0, 3)];
+    }
+    return topFour;
+  }, [paymentMethods, showAllPaymentMethods, paymentMethodId]);
+
+  const handleTitleChange = (val) => {
+    setTitle(val);
+    if (type !== 'transfer' && !editId && !categoryManuallyPicked && val.trim()) {
+      const prefix = type === 'income' ? '+' : '';
+      const suggested = parseQuickEntry(`${prefix} 100 ${val}`, {
+        categories: filteredCategories,
+        paymentMethods: [],
+        accounts: [],
+      });
+      if (suggested?.categoryId) {
+        setCategoryId(suggested.categoryId);
+      }
+    }
+  };
 
   const handleQuickFill = () => {
     const parsed = parseQuickEntry(quickText, { categories, paymentMethods, accounts });
@@ -267,6 +313,7 @@ export default function AddTransactionPage() {
         setMerchant('');
         setNote('');
         setCategoryId('');
+        setCategoryManuallyPicked(false);
         setReceiptDataUrl('');
         setSplits([]);
         setShowSplits(false);
@@ -351,7 +398,11 @@ export default function AddTransactionPage() {
             type="button"
             onClick={() => {
               setType(t.id);
-              if (t.id !== type) setCategoryId('');
+              if (t.id !== type) {
+                setCategoryId('');
+                setCategoryManuallyPicked(false);
+                setShowAllCategories(false);
+              }
             }}
             className={`py-2 rounded-xl text-xs sm:text-sm font-semibold transition ${
               type === t.id
@@ -396,19 +447,61 @@ export default function AddTransactionPage() {
           </div>
         </div>
 
-        {/* Category Pills (Hidden for Transfer) */}
+        {/* Title / Merchant right below Amount for rapid context + category auto-match */}
+        <div>
+          <div className="flex items-center justify-between mb-1.5">
+            <label className="block text-xs font-semibold text-zinc-500 dark:text-zinc-400">
+              {type === 'transfer' ? 'Transfer Note (Optional)' : type === 'income' ? 'Source / Description' : 'What was this for?'}
+            </label>
+            {type !== 'transfer' && !categoryManuallyPicked && categoryId && title.trim() && (
+              <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+                Matched: {filteredCategories.find((c) => c._id === categoryId)?.name}
+              </span>
+            )}
+          </div>
+          <input
+            type="text"
+            value={title}
+            onChange={(e) => handleTitleChange(e.target.value)}
+            placeholder={
+              type === 'transfer'
+                ? 'e.g. Moving money to savings'
+                : type === 'income'
+                  ? 'e.g. Monthly Salary, Freelance Client'
+                  : 'e.g. Swiggy, Uber ride, Groceries'
+            }
+            className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+          />
+        </div>
+
+        {/* Essential Category Pills (Top 6 by default, expandable to all) */}
         {type !== 'transfer' && (
           <div>
-            <label className="block text-xs font-semibold text-zinc-500 dark:text-zinc-400 mb-2">Category</label>
-            <div className="grid grid-cols-3 gap-2">
-              {filteredCategories.map((cat) => {
+            <div className="flex items-center justify-between mb-2">
+              <label className="block text-xs font-semibold text-zinc-500 dark:text-zinc-400">Category</label>
+              {filteredCategories.length > 6 && (
+                <button
+                  type="button"
+                  onClick={() => setShowAllCategories((v) => !v)}
+                  className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline"
+                >
+                  {showAllCategories ? 'Show fewer' : `All categories (${filteredCategories.length})`}
+                </button>
+              )}
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              {visibleCategories.map((cat) => {
                 const selected = categoryId === cat._id;
                 return (
                   <button
                     key={cat._id}
                     type="button"
                     aria-pressed={selected}
-                    onClick={() => setCategoryId(selected ? '' : cat._id)}
+                    onClick={() => {
+                      const nextSelected = !selected;
+                      setCategoryId(nextSelected ? cat._id : '');
+                      setCategoryManuallyPicked(nextSelected);
+                    }}
                     className={`flex items-center gap-2 px-3 py-2.5 rounded-xl border text-xs font-semibold transition text-left ${
                       selected
                         ? 'border-emerald-500 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
@@ -424,12 +517,23 @@ export default function AddTransactionPage() {
           </div>
         )}
 
-        {/* Payment Method Visual Cards (Hidden for Transfer) */}
+        {/* Everyday Payment Modes (Top 4 visual SVG cards, expandable to more) */}
         {type !== 'transfer' && (
           <div>
-            <label className="block text-xs font-semibold text-zinc-500 dark:text-zinc-400 mb-2">Payment Method</label>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-              {paymentMethods.map((pm) => {
+            <div className="flex items-center justify-between mb-2">
+              <label className="block text-xs font-semibold text-zinc-500 dark:text-zinc-400">Payment Mode</label>
+              {paymentMethods.length > 4 && (
+                <button
+                  type="button"
+                  onClick={() => setShowAllPaymentMethods((v) => !v)}
+                  className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline"
+                >
+                  {showAllPaymentMethods ? 'Show fewer' : `More modes (${paymentMethods.length})`}
+                </button>
+              )}
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              {visiblePaymentMethods.map((pm) => {
                 const selected = paymentMethodId === pm._id;
                 const meta = getPaymentMethodMeta(pm);
                 return (
@@ -465,7 +569,7 @@ export default function AddTransactionPage() {
         <div className={`grid gap-3 ${type === 'transfer' ? 'sm:grid-cols-2' : 'grid-cols-1'}`}>
           <div>
             <label className="block text-xs font-semibold text-zinc-500 dark:text-zinc-400 mb-1.5">
-              {type === 'transfer' ? 'From Account' : type === 'income' ? 'Deposit Into Account' : 'Paid From Account'}
+              {type === 'transfer' ? 'From Account' : type === 'income' ? 'Deposit Into Wallet' : 'Paid From Wallet'}
             </label>
             <select
               value={accountId}
@@ -500,20 +604,6 @@ export default function AddTransactionPage() {
               </select>
             </div>
           )}
-        </div>
-
-        {/* Title / Merchant & Note */}
-        <div>
-          <label className="block text-xs font-semibold text-zinc-500 dark:text-zinc-400 mb-1.5">
-            Title / Merchant
-          </label>
-          <input
-            type="text"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder={type === 'income' ? 'e.g. Monthly Salary, Freelance Client' : 'e.g. Swiggy, Shell Petrol Pump'}
-            className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
-          />
         </div>
 
         {/* Date with Today / Yesterday Chips */}
@@ -553,139 +643,143 @@ export default function AddTransactionPage() {
           </div>
         </div>
 
-        {/* Optional Note & Extras (Split Bill + Receipt) */}
-        <div className="grid sm:grid-cols-2 gap-3">
-          <input
-            type="text"
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            placeholder="Optional note..."
-            className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
-          />
-          <div className="flex items-center gap-2">
-            {type === 'expense' && (
-              <button
-                type="button"
-                onClick={() => (splits.length === 0 ? handleAddSplit() : setShowSplits(!showSplits))}
-                className={`flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border text-xs font-semibold transition ${
-                  showSplits
-                    ? 'border-indigo-500 bg-indigo-500/10 text-indigo-600 dark:text-indigo-300'
-                    : 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-300'
-                }`}
-              >
-                <Users className="w-3.5 h-3.5" />
-                <span>Split Bill</span>
-              </button>
-            )}
-            <label className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs font-semibold text-zinc-600 dark:text-zinc-300 cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-800">
-              <ImageIcon className="w-3.5 h-3.5" />
-              <span>{receiptDataUrl ? 'Receipt Added' : 'Receipt'}</span>
-              <input type="file" accept="image/*" className="hidden" onChange={handleReceiptChange} />
-            </label>
-          </div>
-        </div>
+        {/* Progressive Extras Toggle (Note, Split Bill, Receipt, 1-Line Quick Entry) */}
+        <div className="pt-1">
+          <button
+            type="button"
+            onClick={() => setShowExtras((v) => !v)}
+            aria-expanded={showExtras}
+            className="w-full flex items-center justify-between px-4 py-2.5 rounded-2xl bg-zinc-100/80 dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 text-xs font-semibold text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200/60 dark:hover:bg-zinc-800/80 transition"
+          >
+            <span className="inline-flex items-center gap-2">
+              <Plus className={`w-3.5 h-3.5 transition ${showExtras ? 'rotate-45 text-emerald-600' : ''}`} />
+              <span>More details (Note, Split bill, Receipt{!editId ? ' & quick entry' : ''})</span>
+            </span>
+            <ChevronDown className={`w-4 h-4 text-zinc-400 transition ${showExtras ? 'rotate-180' : ''}`} />
+          </button>
 
-        {receiptDataUrl && (
-          <div className="relative inline-block">
-            <img src={receiptDataUrl} alt="Receipt preview" className="h-24 rounded-xl border border-zinc-200 dark:border-zinc-800 object-cover" />
-            <button
-              type="button"
-              onClick={() => setReceiptDataUrl('')}
-              className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-zinc-900 text-white flex items-center justify-center shadow"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        )}
-
-        {/* Split With Friends Panel */}
-        {showSplits && type === 'expense' && (
-          <div className="p-4 rounded-2xl bg-indigo-500/5 border border-indigo-500/20 space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-indigo-700 dark:text-indigo-300">Split Shares Owed Back</span>
-              <button
-                type="button"
-                onClick={handleAddSplit}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 dark:text-indigo-400"
-              >
-                <Plus className="w-3.5 h-3.5" /> Add Friend
-              </button>
-            </div>
-            {splits.map((s, idx) => (
-              <div key={idx} className="flex items-center gap-2">
+          {showExtras && (
+            <div className="mt-3 space-y-4 p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800">
+              <div className="grid sm:grid-cols-2 gap-3">
                 <input
                   type="text"
-                  value={s.personName}
-                  onChange={(e) => {
-                    const copy = [...splits];
-                    copy[idx].personName = e.target.value;
-                    setSplits(copy);
-                  }}
-                  placeholder="Friend name"
-                  className="flex-1 px-3 py-1.5 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs"
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  placeholder="Optional note..."
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
                 />
-                <input
-                  type="number"
-                  value={s.amount}
-                  onChange={(e) => {
-                    const copy = [...splits];
-                    copy[idx].amount = Number(e.target.value);
-                    setSplits(copy);
-                  }}
-                  placeholder="Amount"
-                  className="w-24 px-3 py-1.5 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs tabular-nums"
-                />
-                <button
-                  type="button"
-                  onClick={() => setSplits(splits.filter((_, i) => i !== idx))}
-                  className="p-1.5 text-zinc-400 hover:text-rose-500"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
+                <div className="flex items-center gap-2">
+                  {type === 'expense' && (
+                    <button
+                      type="button"
+                      onClick={() => (splits.length === 0 ? handleAddSplit() : setShowSplits(!showSplits))}
+                      className={`flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border text-xs font-semibold transition ${
+                        showSplits
+                          ? 'border-indigo-500 bg-indigo-500/10 text-indigo-600 dark:text-indigo-300'
+                          : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 text-zinc-600 dark:text-zinc-300'
+                      }`}
+                    >
+                      <Users className="w-3.5 h-3.5" />
+                      <span>Split Bill</span>
+                    </button>
+                  )}
+                  <label className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 text-xs font-semibold text-zinc-600 dark:text-zinc-300 cursor-pointer hover:bg-zinc-100 dark:hover:bg-zinc-800">
+                    <ImageIcon className="w-3.5 h-3.5" />
+                    <span>{receiptDataUrl ? 'Receipt Added' : 'Receipt'}</span>
+                    <input type="file" accept="image/*" className="hidden" onChange={handleReceiptChange} />
+                  </label>
+                </div>
               </div>
-            ))}
-          </div>
-        )}
 
-        {/* Natural-Language Quick Entry (hidden in Edit mode just like reference app) */}
-        {!editId && (
-          <div className="pt-1">
-            <button
-              type="button"
-              onClick={() => setShowQuickEntry((v) => !v)}
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-500 hover:text-emerald-600 dark:hover:text-emerald-400 transition"
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>Or type it in one line…</span>
-              <ChevronDown className={`w-3.5 h-3.5 transition ${showQuickEntry ? 'rotate-180' : ''}`} />
-            </button>
-
-            {showQuickEntry && (
-              <div className="mt-2 p-3.5 rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 space-y-2">
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    value={quickText}
-                    onChange={(e) => setQuickText(e.target.value)}
-                    onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), handleQuickFill())}
-                    placeholder="₹595 fuel UPI Shell pump"
-                    className="flex-1 px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                  />
+              {receiptDataUrl && (
+                <div className="relative inline-block">
+                  <img src={receiptDataUrl} alt="Receipt preview" className="h-24 rounded-xl border border-zinc-200 dark:border-zinc-800 object-cover" />
                   <button
                     type="button"
-                    onClick={handleQuickFill}
-                    className="px-4 py-2 rounded-xl bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-xs font-semibold hover:opacity-90"
+                    onClick={() => setReceiptDataUrl('')}
+                    className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-zinc-900 text-white flex items-center justify-center shadow"
                   >
-                    Fill
+                    <X className="w-3.5 h-3.5" />
                   </button>
                 </div>
-                <p className="text-[11px] text-zinc-400">
-                  Fills the form above (try &quot;₹595 fuel UPI Shell pump&quot; or &quot;+25000 freelance sbi&quot;). Review, then save.
-                </p>
-              </div>
-            )}
-          </div>
-        )}
+              )}
+
+              {showSplits && type === 'expense' && (
+                <div className="p-3.5 rounded-xl bg-indigo-500/5 border border-indigo-500/20 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-indigo-700 dark:text-indigo-300">Split Shares Owed Back</span>
+                    <button
+                      type="button"
+                      onClick={handleAddSplit}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 dark:text-indigo-400"
+                    >
+                      <Plus className="w-3.5 h-3.5" /> Add Friend
+                    </button>
+                  </div>
+                  {splits.map((s, idx) => (
+                    <div key={idx} className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={s.personName}
+                        onChange={(e) => {
+                          const copy = [...splits];
+                          copy[idx].personName = e.target.value;
+                          setSplits(copy);
+                        }}
+                        placeholder="Friend name"
+                        className="flex-1 px-3 py-1.5 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs"
+                      />
+                      <input
+                        type="number"
+                        value={s.amount}
+                        onChange={(e) => {
+                          const copy = [...splits];
+                          copy[idx].amount = Number(e.target.value);
+                          setSplits(copy);
+                        }}
+                        placeholder="Amount"
+                        className="w-24 px-3 py-1.5 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs tabular-nums"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setSplits(splits.filter((_, i) => i !== idx))}
+                        className="p-1.5 text-zinc-400 hover:text-rose-500"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {!editId && (
+                <div className="pt-2 border-t border-zinc-100 dark:border-zinc-800 space-y-2">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-zinc-500">
+                    <Sparkles className="w-3.5 h-3.5 text-emerald-500" />
+                    <span>1-Line Smart Fill</span>
+                  </div>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={quickText}
+                      onChange={(e) => setQuickText(e.target.value)}
+                      onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), handleQuickFill())}
+                      placeholder="e.g. ₹595 fuel UPI Shell pump"
+                      className="flex-1 px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleQuickFill}
+                      className="px-4 py-2 rounded-xl bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-xs font-semibold hover:opacity-90"
+                    >
+                      Fill
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Sticky Footer Bar */}

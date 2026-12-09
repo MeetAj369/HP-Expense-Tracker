@@ -4,7 +4,7 @@ import {
   LayoutDashboard, History, Plus, Repeat, BarChart3, Wallet,
   PieChart, Target, FileText, Tag, CreditCard, Settings,
   Bell, Search, Sun, Moon, LogOut, Menu, X,
-  WifiOff, RefreshCw, Download, ChevronLeft, ChevronRight, Tv, Sparkles, Eye, EyeOff
+  WifiOff, RefreshCw, Download, ChevronLeft, ChevronRight, ChevronDown, Tv, Sparkles, Eye, EyeOff
 } from 'lucide-react';
 import BrandLogo from './BrandLogo';
 import CommandPalette from './CommandPalette';
@@ -24,24 +24,25 @@ import {
   unlockNotificationAudio,
 } from '../utils/notify';
 
-const PRIMARY_NAV = [
-  { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
-  { to: '/history', label: 'History', icon: History },
+const ESSENTIAL_NAV = [
+  { to: '/', label: 'Home', icon: LayoutDashboard, end: true },
+  { to: '/history', label: 'Transactions', icon: History },
   { to: '/accounts', label: 'Wallets', icon: Wallet },
   { to: '/budgets', label: 'Budgets', icon: PieChart },
-  { to: '/fixed', label: 'Fixed Bills', icon: Repeat },
-  { to: '/subscriptions', label: 'Subscriptions', icon: Tv },
-  { to: '/goals', label: 'Savings Goals', icon: Target },
-  { to: '/stats', label: 'Monthly Stats', icon: BarChart3 },
-  { to: '/analytics', label: 'Analytics', icon: Sparkles },
-  { to: '/reports', label: 'Reports & PDF', icon: FileText },
+  { to: '/goals', label: 'Goals', icon: Target },
 ];
 
-const SECONDARY_NAV = [
+const MORE_TOOLS_NAV = [
+  { to: '/fixed', label: 'Fixed Bills', icon: Repeat },
+  { to: '/subscriptions', label: 'Subscriptions', icon: Tv },
+  { to: '/stats', label: 'Spending Stats', icon: BarChart3 },
+  { to: '/analytics', label: 'Analytics', icon: Sparkles },
+  { to: '/reports', label: 'Reports & PDF', icon: FileText },
   { to: '/categories', label: 'Categories', icon: Tag },
-  { to: '/payment-methods', label: 'Payment Methods', icon: CreditCard },
-  { to: '/settings', label: 'Settings', icon: Settings },
+  { to: '/payment-methods', label: 'Payment Modes', icon: CreditCard },
 ];
+
+const SETTINGS_NAV = [{ to: '/settings', label: 'Settings', icon: Settings }];
 
 export default function AppShell({ children }) {
   const {
@@ -65,6 +66,10 @@ export default function AppShell({ children }) {
   const navigate = useNavigate();
 
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('hp_sidebar_collapsed') === '1');
+  const [moreToolsOpen, setMoreToolsOpen] = useState(() => {
+    const saved = localStorage.getItem('hp_nav_more_tools') === '1';
+    return saved || MORE_TOOLS_NAV.some((item) => location.pathname.startsWith(item.to));
+  });
   const [moreDrawerOpen, setMoreDrawerOpen] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
@@ -107,7 +112,16 @@ export default function AppShell({ children }) {
   useEffect(() => {
     setMoreDrawerOpen(false);
     setNotifOpen(false);
+    if (MORE_TOOLS_NAV.some((item) => location.pathname.startsWith(item.to))) {
+      setMoreToolsOpen(true);
+    }
   }, [location.pathname]);
+
+  const toggleMoreTools = () => {
+    const next = !moreToolsOpen;
+    setMoreToolsOpen(next);
+    localStorage.setItem('hp_nav_more_tools', next ? '1' : '0');
+  };
 
   const toggleCollapse = () => {
     const next = !collapsed;
@@ -291,10 +305,10 @@ export default function AppShell({ children }) {
         <nav className="flex-1 overflow-y-auto px-3 pb-4 space-y-1">
           {!collapsed && (
             <div className="px-3 pt-1 pb-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
-              Money Workspace
+              Everyday
             </div>
           )}
-          {PRIMARY_NAV.map((item) => {
+          {ESSENTIAL_NAV.map((item) => {
             const Icon = item.icon;
             return (
               <NavLink
@@ -316,31 +330,63 @@ export default function AppShell({ children }) {
             );
           })}
 
-          {!collapsed && (
-            <div className="px-3 pt-4 pb-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
-              Preferences
-            </div>
+          {!collapsed ? (
+            <button
+              type="button"
+              onClick={toggleMoreTools}
+              className="w-full flex items-center justify-between px-3 pt-4 pb-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300 transition"
+            >
+              <span>More Tools ({MORE_TOOLS_NAV.length})</span>
+              <ChevronDown className={`w-3.5 h-3.5 transition-transform ${moreToolsOpen ? 'rotate-180' : ''}`} />
+            </button>
+          ) : (
+            <div className="my-2 border-t border-zinc-100 dark:border-zinc-800/80" />
           )}
-          {SECONDARY_NAV.map((item) => {
-            const Icon = item.icon;
-            return (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                title={item.label}
-                className={({ isActive }) =>
-                  `flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition ${
-                    isActive
-                      ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 font-semibold'
-                      : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800/60 hover:text-zinc-900 dark:hover:text-zinc-100'
-                  } ${collapsed ? 'justify-center px-0' : ''}`
-                }
-              >
-                <Icon className="w-[18px] h-[18px] shrink-0" />
-                {!collapsed && <span className="truncate">{item.label}</span>}
-              </NavLink>
-            );
-          })}
+
+          {(collapsed || moreToolsOpen) &&
+            MORE_TOOLS_NAV.map((item) => {
+              const Icon = item.icon;
+              return (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  title={item.label}
+                  className={({ isActive }) =>
+                    `flex items-center gap-3 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium transition ${
+                      isActive
+                        ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 font-semibold'
+                        : 'text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800/60 hover:text-zinc-900 dark:hover:text-zinc-100'
+                    } ${collapsed ? 'justify-center px-0' : ''}`
+                  }
+                >
+                  <Icon className="w-[17px] h-[17px] shrink-0" />
+                  {!collapsed && <span className="truncate">{item.label}</span>}
+                </NavLink>
+              );
+            })}
+
+          <div className="pt-2 mt-2 border-t border-zinc-100 dark:border-zinc-800/70">
+            {SETTINGS_NAV.map((item) => {
+              const Icon = item.icon;
+              return (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  title={item.label}
+                  className={({ isActive }) =>
+                    `flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition ${
+                      isActive
+                        ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 font-semibold'
+                        : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800/60 hover:text-zinc-900 dark:hover:text-zinc-100'
+                    } ${collapsed ? 'justify-center px-0' : ''}`
+                  }
+                >
+                  <Icon className="w-[18px] h-[18px] shrink-0" />
+                  {!collapsed && <span className="truncate">{item.label}</span>}
+                </NavLink>
+              );
+            })}
+          </div>
         </nav>
 
         <div className="p-3 border-t border-zinc-100 dark:border-zinc-800/80">
@@ -541,7 +587,7 @@ export default function AppShell({ children }) {
               }
             >
               <History className="w-5 h-5" />
-              <span>History</span>
+              <span>Activity</span>
             </NavLink>
 
             <div className="flex items-center justify-center">
@@ -555,27 +601,27 @@ export default function AppShell({ children }) {
             </div>
 
             <NavLink
-              to="/fixed"
+              to="/accounts"
               className={({ isActive }) =>
                 `flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
                   isActive ? 'text-emerald-600 dark:text-emerald-400' : 'text-zinc-500 dark:text-zinc-400'
                 }`
               }
             >
-              <Repeat className="w-5 h-5" />
-              <span>Fixed</span>
+              <Wallet className="w-5 h-5" />
+              <span>Wallets</span>
             </NavLink>
 
             <NavLink
-              to="/stats"
+              to="/budgets"
               className={({ isActive }) =>
                 `flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
                   isActive ? 'text-emerald-600 dark:text-emerald-400' : 'text-zinc-500 dark:text-zinc-400'
                 }`
               }
             >
-              <BarChart3 className="w-5 h-5" />
-              <span>Stats</span>
+              <PieChart className="w-5 h-5" />
+              <span>Budgets</span>
             </NavLink>
           </div>
         </nav>
@@ -606,7 +652,10 @@ export default function AppShell({ children }) {
                 </div>
               </Link>
               <div className="space-y-1">
-                {[...PRIMARY_NAV, ...SECONDARY_NAV].map((item) => {
+                <div className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+                  Everyday
+                </div>
+                {ESSENTIAL_NAV.map((item) => {
                   const Icon = item.icon;
                   return (
                     <NavLink
@@ -618,6 +667,30 @@ export default function AppShell({ children }) {
                           isActive
                             ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 font-semibold'
                             : 'text-zinc-600 dark:text-zinc-300'
+                        }`
+                      }
+                    >
+                      <Icon className="w-4 h-4" />
+                      <span>{item.label}</span>
+                    </NavLink>
+                  );
+                })}
+
+                <div className="px-3 pt-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+                  More Tools
+                </div>
+                {[...MORE_TOOLS_NAV, ...SETTINGS_NAV].map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <NavLink
+                      key={item.to}
+                      to={item.to}
+                      end={item.end}
+                      className={({ isActive }) =>
+                        `flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium ${
+                          isActive
+                            ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 font-semibold'
+                            : 'text-zinc-500 dark:text-zinc-400'
                         }`
                       }
                     >
