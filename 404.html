@@ -39,11 +39,58 @@
           if (themeMeta) {
             themeMeta.setAttribute('content', isDark ? '#09090b' : '#fafafa');
           }
+
+          // Android Chrome "Desktop site" & shortcut WebAPK shield: keeps genuine mobile layout even if UA/viewport is spoofed
+          var applyMobileShield = function () {
+            var hasTouch =
+              (navigator.maxTouchPoints || 0) > 0 ||
+              (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+            var minSw = Math.min(window.screen.width || 9999, window.screen.height || 9999);
+            var isPhoneHardware = hasTouch && minSw > 0 && minSw <= 560;
+            if (!isPhoneHardware) {
+              root.classList.remove('hp-force-mobile');
+              root.style.fontSize = '';
+              return;
+            }
+            var rawSw = window.screen.width > 0 && window.screen.width <= 900 ? window.screen.width : minSw;
+            var exactW = Math.max(320, Math.round(rawSw <= 560 ? rawSw : minSw));
+            var iw = window.innerWidth || root.clientWidth || exactW;
+            if (iw > Math.max(exactW + 60, 720)) {
+              root.classList.add('hp-force-mobile');
+              var scale = Math.min(2.85, Math.max(1.35, iw / exactW));
+              root.style.fontSize = (16 * scale).toFixed(2) + 'px';
+              var vp = document.querySelector('meta[name="viewport"]');
+              if (vp) {
+                vp.setAttribute(
+                  'content',
+                  'width=' + exactW + ', initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover'
+                );
+              }
+              requestAnimationFrame(function () {
+                var curW = window.innerWidth || root.clientWidth || iw;
+                if (curW <= Math.max(exactW + 60, 720)) {
+                  root.classList.remove('hp-force-mobile');
+                  root.style.fontSize = '';
+                } else {
+                  var nextScale = Math.min(2.85, Math.max(1.35, curW / exactW));
+                  root.classList.add('hp-force-mobile');
+                  root.style.fontSize = (16 * nextScale).toFixed(2) + 'px';
+                }
+              });
+            } else {
+              root.classList.remove('hp-force-mobile');
+              root.style.fontSize = '';
+            }
+          };
+
+          applyMobileShield();
+          window.addEventListener('resize', applyMobileShield, { passive: true });
+          window.addEventListener('orientationchange', applyMobileShield, { passive: true });
         } catch (e) {}
       })();
     </script>
-    <script type="module" crossorigin src="/HP-Expense-Tracker/assets/index-qdImwqqS.js"></script>
-    <link rel="stylesheet" crossorigin href="/HP-Expense-Tracker/assets/index-BfvzhRNC.css">
+    <script type="module" crossorigin src="/HP-Expense-Tracker/assets/index-DbHIkpDC.js"></script>
+    <link rel="stylesheet" crossorigin href="/HP-Expense-Tracker/assets/index-BqjWIp6a.css">
   </head>
   <body class="bg-[#fafafa] text-zinc-900 dark:bg-[#09090b] dark:text-zinc-100 antialiased selection:bg-emerald-500/20 selection:text-emerald-700 dark:selection:text-emerald-300">
     <div id="root"></div>
