@@ -5,32 +5,36 @@
       <stop offset="65%" stop-color="#f4f8ff"/>
       <stop offset="100%" stop-color="#e8f1ff"/>
     </linearGradient>
-    <linearGradient id="hpLightArrowTop" x1="22" y1="54" x2="100" y2="28" gradientUnits="userSpaceOnUse">
+    <linearGradient id="hpLightArrowTop" x1="22" y1="54" x2="92" y2="24" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#0268b8"/>
-      <stop offset="48%" stop-color="#0ea5e9"/>
-      <stop offset="100%" stop-color="#16c963"/>
+      <stop offset="55%" stop-color="#0ea5e9"/>
+      <stop offset="100%" stop-color="#0284c7"/>
     </linearGradient>
-    <linearGradient id="hpLightArrowBot" x1="104" y1="74" x2="28" y2="104" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#14b8a6"/>
-      <stop offset="50%" stop-color="#0284c7"/>
-      <stop offset="100%" stop-color="#0ea5e9"/>
+    <linearGradient id="hpLightArrowBot" x1="106" y1="76" x2="26" y2="104" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0284c7"/>
+      <stop offset="55%" stop-color="#0ea5e9"/>
+      <stop offset="100%" stop-color="#0268b8"/>
     </linearGradient>
     <linearGradient id="hpLightLetters" x1="36" y1="42" x2="92" y2="86" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#04152e"/>
       <stop offset="65%" stop-color="#082449"/>
       <stop offset="100%" stop-color="#0f3a68"/>
     </linearGradient>
+    <linearGradient id="hpLightLeaf" x1="86" y1="44" x2="108" y2="22" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#059669"/>
+      <stop offset="100%" stop-color="#16db65"/>
+    </linearGradient>
   </defs>
 
   <!-- Crisp ice-white rounded square -->
   <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#hpLightBg)" stroke="#d5e2f5" stroke-width="1.8"/>
 
-  <!-- Top clockwise ocean-blue to emerald arrow -->
-  <path d="M 24 53 A 41.5 41.5 0 0 1 92.5 31.5" stroke="url(#hpLightArrowTop)" stroke-width="7.2" stroke-linecap="round"/>
-  <path d="M 84.5 36.2 L 99 38.8 L 96.4 24.4 Z" fill="#16c963"/>
+  <!-- Top clockwise circular arrow (identical geometry to dark logo) -->
+  <path d="M 23.5 54 A 41.5 41.5 0 0 1 83.5 27.5" stroke="url(#hpLightArrowTop)" stroke-width="7.2" stroke-linecap="round"/>
+  <path d="M 76.5 34.5 L 91 31.8 L 83.5 19 Z" fill="#0ea5e9"/>
 
-  <!-- Bottom clockwise teal to ocean-blue arrow -->
-  <path d="M 104 75 A 41.5 41.5 0 0 1 35.5 96.5" stroke="url(#hpLightArrowBot)" stroke-width="7.2" stroke-linecap="round"/>
+  <!-- Bottom clockwise circular arrow -->
+  <path d="M 104 74.5 A 41.5 41.5 0 0 1 35.5 96.5" stroke="url(#hpLightArrowBot)" stroke-width="7.2" stroke-linecap="round"/>
   <path d="M 43.5 91.8 L 29 89.2 L 31.6 103.6 Z" fill="#0ea5e9"/>
 
   <!-- Interlocking deep-navy HP monogram -->
@@ -39,4 +43,9 @@
   <path d="M 56.5 42 H 75.5 C 85.8 42 92 48.2 92 56.8 C 92 65.4 85.8 71.5 75.5 71.5 H 67 V 81.8 C 67 84.1 65.1 86 62.8 86 H 60.7 C 58.4 86 56.5 84.1 56.5 81.8 V 42 Z" fill="url(#hpLightLetters)"/>
   <path d="M 56.5 58.5 L 67 51 V 62 L 56.5 68.5 Z" fill="#0ea5e9" opacity="0.22"/>
   <path d="M 67 50.8 H 74.8 C 79.4 50.8 82.2 53.2 82.2 56.8 C 82.2 60.4 79.4 62.8 74.8 62.8 H 67 V 50.8 Z" fill="#f4f8ff"/>
+
+  <!-- Matching green growth leaf in upper-right clear zone -->
+  <path d="M 81 50 L 89 42" stroke="#10b981" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M 87 44 C 86.5 32.5 96 24.5 108 23.5 C 107 35.5 99 44.5 87 44 Z" fill="url(#hpLightLeaf)"/>
+  <path d="M 87.5 43.5 Q 96 35 104 27.5" stroke="#f4f8ff" stroke-width="1.7" stroke-linecap="round"/>
 </svg>

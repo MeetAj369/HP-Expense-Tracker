@@ -1,5 +1,5 @@
 /* HP Personal Expense Tracker — Subpath-Safe PWA Service Worker */
-const CACHE_NAME = 'hp-tracker-shell-v16';
+const CACHE_NAME = 'hp-tracker-shell-v17';
 
 function scopedUrl(rel) {
   return new URL(rel, self.registration.scope).href;
