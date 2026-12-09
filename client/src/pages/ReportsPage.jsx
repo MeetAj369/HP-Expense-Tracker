@@ -5,25 +5,40 @@ import BrandLogo from '../components/BrandLogo';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { apiFetch, downloadExportFile } from '../utils/api';
+import { getCachedUrl, setCachedUrl } from '../utils/metaCache';
 import { formatMoney } from '../utils/format';
 
 export default function ReportsPage() {
   const { user } = useAuth();
   const toast = useToast();
   const currency = user?.currency || 'INR';
+  const cacheScope = user?.id || 'default';
 
   const curYear = new Date().getFullYear();
   const [year, setYear] = useState(curYear);
-  const [report, setReport] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const initialReport = getCachedUrl(cacheScope, `/api/analytics/reports?year=${curYear}`);
+  const [report, setReport] = useState(() => initialReport);
+  const [loading, setLoading] = useState(() => !initialReport);
 
   useEffect(() => {
-    setLoading(true);
-    apiFetch(`/api/analytics/reports?year=${year}`)
-      .then((res) => setReport(res.data))
+    const reqUrl = `/api/analytics/reports?year=${year}`;
+    const cached = getCachedUrl(cacheScope, reqUrl);
+    if (cached) {
+      setReport(cached);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
+    apiFetch(reqUrl)
+      .then((res) => {
+        if (res.data) {
+          setReport(res.data);
+          setCachedUrl(cacheScope, reqUrl, res.data);
+        }
+      })
       .catch(() => {})
       .finally(() => setLoading(false));
-  }, [year]);
+  }, [cacheScope, year]);
 
   const handleDownloadCsv = async () => {
     try {

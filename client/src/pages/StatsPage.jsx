@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import PaymentMethodVisual from '../components/PaymentMethodVisual';
 import { apiFetch } from '../utils/api';
+import { getCachedUrl, setCachedUrl } from '../utils/metaCache';
 import { useDeviceType } from '../utils/device';
 import { formatDisplayMoney } from '../utils/format';
 
@@ -13,23 +14,38 @@ export default function StatsPage() {
   const { privacyMode } = useTheme();
   const isMobileView = useDeviceType() === 'mobile';
   const currency = user?.currency || 'INR';
+  const cacheScope = user?.id || 'default';
 
   const now = new Date();
   const [cursor, setCursor] = useState({ year: now.getFullYear(), month: now.getMonth() + 1 });
-  const [stats, setStats] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const initialStatsUrl = `/api/analytics/stats?year=${now.getFullYear()}&month=${now.getMonth() + 1}`;
+  const initialCachedStats = getCachedUrl(cacheScope, initialStatsUrl);
+  const [stats, setStats] = useState(() => initialCachedStats);
+  const [loading, setLoading] = useState(() => !initialCachedStats);
 
   const isCurrentOrFutureMonth =
     cursor.year > now.getFullYear() ||
     (cursor.year === now.getFullYear() && cursor.month >= now.getMonth() + 1);
 
   useEffect(() => {
-    setLoading(true);
-    apiFetch(`/api/analytics/stats?year=${cursor.year}&month=${cursor.month}`)
-      .then((res) => setStats(res.data))
+    const reqUrl = `/api/analytics/stats?year=${cursor.year}&month=${cursor.month}`;
+    const cached = getCachedUrl(cacheScope, reqUrl);
+    if (cached) {
+      setStats(cached);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
+    apiFetch(reqUrl)
+      .then((res) => {
+        if (res.data) {
+          setStats(res.data);
+          setCachedUrl(cacheScope, reqUrl, res.data);
+        }
+      })
       .catch(() => {})
       .finally(() => setLoading(false));
-  }, [cursor]);
+  }, [cacheScope, cursor]);
 
   const stepMonth = (delta) => {
     setCursor((prev) => {

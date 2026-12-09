@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
 import { apiFetch } from '../utils/api';
+import { getCachedUrl, setCachedUrl } from '../utils/metaCache';
 import { formatDisplayMoney, formatRelativeDateLabel } from '../utils/format';
 
 export default function FixedPage() {
@@ -13,25 +14,29 @@ export default function FixedPage() {
   const { privacyMode } = useTheme();
   const toast = useToast();
   const currency = user?.currency || 'INR';
+  const cacheScope = user?.id || 'default';
+  const cachedFixed = getCachedUrl(cacheScope, '/api/recurring');
 
-  const [items, setItems] = useState([]);
-  const [upcoming30Days, setUpcoming30Days] = useState([]);
-  const [summary, setSummary] = useState({ estimatedMonthlyCommitment: 0, activeExpensesCount: 0 });
-  const [loading, setLoading] = useState(true);
+  const [items, setItems] = useState(() => cachedFixed?.items || []);
+  const [upcoming30Days, setUpcoming30Days] = useState(() => cachedFixed?.upcoming30Days || []);
+  const [summary, setSummary] = useState(() => cachedFixed?.summary || { estimatedMonthlyCommitment: 0, activeExpensesCount: 0 });
+  const [loading, setLoading] = useState(() => !cachedFixed);
 
   const loadFixed = useCallback(async () => {
-    setLoading(true);
+    const cached = getCachedUrl(cacheScope, '/api/recurring');
+    if (!cached) setLoading(true);
     try {
       const res = await apiFetch('/api/recurring');
+      if (res.data) setCachedUrl(cacheScope, '/api/recurring', res.data);
       setItems(res.data?.items || []);
       setUpcoming30Days(res.data?.upcoming30Days || []);
       setSummary(res.data?.summary || { estimatedMonthlyCommitment: 0, activeExpensesCount: 0 });
     } catch (err) {
-      toast.error(err.message || 'Failed to load fixed expenses');
+      if (!cached) toast.error(err.message || 'Failed to load fixed expenses');
     } finally {
       setLoading(false);
     }
-  }, [toast]);
+  }, [cacheScope, toast]);
 
   useEffect(() => {
     loadFixed();

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { Suspense, lazy, useEffect } from 'react';
 import { BrowserRouter, HashRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { ThemeProvider } from './context/ThemeContext';
 import { ToastProvider } from './context/ToastContext';
@@ -7,23 +7,80 @@ import AppShell from './components/AppShell';
 
 import AuthPage from './pages/AuthPage';
 import DashboardPage from './pages/DashboardPage';
-import AddTransactionPage from './pages/AddTransactionPage';
-import HistoryPage from './pages/HistoryPage';
-import FixedPage from './pages/FixedPage';
-import FixedFormPage from './pages/FixedFormPage';
-import SubscriptionsPage from './pages/SubscriptionsPage';
-import StatsPage from './pages/StatsPage';
-import AnalyticsPage from './pages/AnalyticsPage';
-import AccountsPage from './pages/AccountsPage';
-import BudgetsPage from './pages/BudgetsPage';
-import GoalsPage from './pages/GoalsPage';
-import ReportsPage from './pages/ReportsPage';
-import CategoriesPage from './pages/CategoriesPage';
-import PaymentMethodsPage from './pages/PaymentMethodsPage';
-import SettingsPage from './pages/SettingsPage';
+
+const loadAddTransaction = () => import('./pages/AddTransactionPage');
+const loadHistory = () => import('./pages/HistoryPage');
+const loadFixed = () => import('./pages/FixedPage');
+const loadFixedForm = () => import('./pages/FixedFormPage');
+const loadSubscriptions = () => import('./pages/SubscriptionsPage');
+const loadStats = () => import('./pages/StatsPage');
+const loadAnalytics = () => import('./pages/AnalyticsPage');
+const loadAccounts = () => import('./pages/AccountsPage');
+const loadBudgets = () => import('./pages/BudgetsPage');
+const loadGoals = () => import('./pages/GoalsPage');
+const loadReports = () => import('./pages/ReportsPage');
+const loadCategories = () => import('./pages/CategoriesPage');
+const loadPaymentMethods = () => import('./pages/PaymentMethodsPage');
+const loadSettings = () => import('./pages/SettingsPage');
+
+const AddTransactionPage = lazy(loadAddTransaction);
+const HistoryPage = lazy(loadHistory);
+const FixedPage = lazy(loadFixed);
+const FixedFormPage = lazy(loadFixedForm);
+const SubscriptionsPage = lazy(loadSubscriptions);
+const StatsPage = lazy(loadStats);
+const AnalyticsPage = lazy(loadAnalytics);
+const AccountsPage = lazy(loadAccounts);
+const BudgetsPage = lazy(loadBudgets);
+const GoalsPage = lazy(loadGoals);
+const ReportsPage = lazy(loadReports);
+const CategoriesPage = lazy(loadCategories);
+const PaymentMethodsPage = lazy(loadPaymentMethods);
+const SettingsPage = lazy(loadSettings);
+
+function preloadAllRouteChunks() {
+  const loaders = [
+    loadAddTransaction,
+    loadHistory,
+    loadAccounts,
+    loadBudgets,
+    loadFixed,
+    loadFixedForm,
+    loadSubscriptions,
+    loadGoals,
+    loadStats,
+    loadAnalytics,
+    loadReports,
+    loadCategories,
+    loadPaymentMethods,
+    loadSettings,
+  ];
+  loaders.forEach((fn) => {
+    fn().catch(() => {});
+  });
+}
+
+function RouteFallback() {
+  return (
+    <div className="min-h-[40vh] w-full animate-pulse space-y-4">
+      <div className="h-7 w-44 rounded-xl bg-zinc-200/70 dark:bg-zinc-800/60" />
+      <div className="h-28 rounded-3xl bg-zinc-200/60 dark:bg-zinc-800/50" />
+    </div>
+  );
+}
 
 function ProtectedRoutes() {
   const { user, loading } = useAuth();
+
+  useEffect(() => {
+    if (!user) return undefined;
+    if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
+      const id = window.requestIdleCallback(preloadAllRouteChunks, { timeout: 1200 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const t = setTimeout(preloadAllRouteChunks, 250);
+    return () => clearTimeout(t);
+  }, [user]);
 
   if (loading) {
     return (
@@ -44,26 +101,28 @@ function ProtectedRoutes() {
 
   return (
     <AppShell>
-      <Routes>
-        <Route path="/" element={<DashboardPage />} />
-        <Route path="/add" element={<AddTransactionPage />} />
-        <Route path="/history" element={<HistoryPage />} />
-        <Route path="/fixed" element={<FixedPage />} />
-        <Route path="/fixed/edit" element={<FixedFormPage />} />
-        <Route path="/fixed/edit/:id" element={<FixedFormPage />} />
-        <Route path="/subscriptions" element={<SubscriptionsPage />} />
-        <Route path="/stats" element={<StatsPage />} />
-        <Route path="/analytics" element={<AnalyticsPage />} />
-        <Route path="/accounts" element={<AccountsPage />} />
-        <Route path="/budgets" element={<BudgetsPage />} />
-        <Route path="/goals" element={<GoalsPage />} />
-        <Route path="/reports" element={<ReportsPage />} />
-        <Route path="/categories" element={<CategoriesPage />} />
-        <Route path="/payment-methods" element={<PaymentMethodsPage />} />
-        <Route path="/settings" element={<SettingsPage />} />
-        <Route path="/login" element={<Navigate to="/" replace />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+      <Suspense fallback={<RouteFallback />}>
+        <Routes>
+          <Route path="/" element={<DashboardPage />} />
+          <Route path="/add" element={<AddTransactionPage />} />
+          <Route path="/history" element={<HistoryPage />} />
+          <Route path="/fixed" element={<FixedPage />} />
+          <Route path="/fixed/edit" element={<FixedFormPage />} />
+          <Route path="/fixed/edit/:id" element={<FixedFormPage />} />
+          <Route path="/subscriptions" element={<SubscriptionsPage />} />
+          <Route path="/stats" element={<StatsPage />} />
+          <Route path="/analytics" element={<AnalyticsPage />} />
+          <Route path="/accounts" element={<AccountsPage />} />
+          <Route path="/budgets" element={<BudgetsPage />} />
+          <Route path="/goals" element={<GoalsPage />} />
+          <Route path="/reports" element={<ReportsPage />} />
+          <Route path="/categories" element={<CategoriesPage />} />
+          <Route path="/payment-methods" element={<PaymentMethodsPage />} />
+          <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/login" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </Suspense>
     </AppShell>
   );
 }

@@ -10,6 +10,7 @@ import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
 import { apiFetch, downloadExportFile } from '../utils/api';
+import { getCachedData, getCachedUrl, setCachedData, setCachedUrl } from '../utils/metaCache';
 import { formatDayHeading, formatDisplayMoney } from '../utils/format';
 
 export default function HistoryPage() {
@@ -17,15 +18,19 @@ export default function HistoryPage() {
   const { privacyMode } = useTheme();
   const toast = useToast();
   const currency = user?.currency || 'INR';
+  const cacheScope = user?.id || 'default';
+  const defaultHistoryCache = getCachedUrl(cacheScope, '/api/transactions?limit=120');
+  const cachedMeta = getCachedData(cacheScope, 'tx_meta');
+  const cachedAccs = getCachedData(cacheScope, 'tx_accounts') || [];
 
-  const [items, setItems] = useState([]);
-  const [summary, setSummary] = useState({ totalExpense: 0, totalIncome: 0, totalTransfer: 0 });
-  const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(true);
+  const [items, setItems] = useState(() => defaultHistoryCache?.items || []);
+  const [summary, setSummary] = useState(() => defaultHistoryCache?.summary || { totalExpense: 0, totalIncome: 0, totalTransfer: 0 });
+  const [total, setTotal] = useState(() => defaultHistoryCache?.total || 0);
+  const [loading, setLoading] = useState(() => !defaultHistoryCache);
 
-  const [categories, setCategories] = useState([]);
-  const [paymentMethods, setPaymentMethods] = useState([]);
-  const [accounts, setAccounts] = useState([]);
+  const [categories, setCategories] = useState(() => cachedMeta?.categories || []);
+  const [paymentMethods, setPaymentMethods] = useState(() => cachedMeta?.paymentMethods || []);
+  const [accounts, setAccounts] = useState(() => cachedAccs);
 
   const [showFilters, setShowFilters] = useState(false);
   const [search, setSearch] = useState('');
@@ -47,45 +52,67 @@ export default function HistoryPage() {
       apiFetch('/api/accounts'),
     ])
       .then(([c, pm, a]) => {
-        setCategories(c.data || []);
-        setPaymentMethods(pm.data || []);
-        setAccounts(a.data?.items || []);
+        const cats = c.data || [];
+        const pms = pm.data || [];
+        const accs = a.data?.items || [];
+        setCategories(cats);
+        setPaymentMethods(pms);
+        setAccounts(accs);
+        setCachedData(cacheScope, 'tx_meta', { categories: cats, paymentMethods: pms });
+        setCachedData(cacheScope, 'tx_accounts', accs);
       })
       .catch(() => {});
-  }, []);
+  }, [cacheScope]);
 
-  const fetchHistory = useCallback(async () => {
-    setLoading(true);
+  const fetchHistory = useCallback(async ({ silent = false } = {}) => {
+    const params = new URLSearchParams();
+    if (search.trim()) params.set('search', search.trim());
+    if (type) params.set('type', type);
+    if (categoryId) params.set('categoryId', categoryId);
+    if (paymentMethodId) params.set('paymentMethodId', paymentMethodId);
+    if (accountId) params.set('accountId', accountId);
+    if (dateFrom) params.set('dateFrom', dateFrom);
+    if (dateTo) params.set('dateTo', dateTo);
+    if (hasSplits) params.set('hasSplits', 'true');
+    params.set('limit', '120');
+
+    const reqUrl = `/api/transactions?${params.toString()}`;
+    const cached = getCachedUrl(cacheScope, reqUrl);
+    if (cached) {
+      setItems(cached.items || []);
+      setTotal(cached.total || 0);
+      setSummary(cached.summary || { totalExpense: 0, totalIncome: 0, totalTransfer: 0 });
+      setLoading(false);
+    } else if (!silent) {
+      setLoading(true);
+    }
+
     try {
-      const params = new URLSearchParams();
-      if (search.trim()) params.set('search', search.trim());
-      if (type) params.set('type', type);
-      if (categoryId) params.set('categoryId', categoryId);
-      if (paymentMethodId) params.set('paymentMethodId', paymentMethodId);
-      if (accountId) params.set('accountId', accountId);
-      if (dateFrom) params.set('dateFrom', dateFrom);
-      if (dateTo) params.set('dateTo', dateTo);
-      if (hasSplits) params.set('hasSplits', 'true');
-      params.set('limit', '120');
-
-      const res = await apiFetch(`/api/transactions?${params.toString()}`);
+      const res = await apiFetch(reqUrl);
+      if (res.data) {
+        setCachedUrl(cacheScope, reqUrl, res.data);
+      }
       setItems(res.data?.items || []);
       setTotal(res.data?.total || 0);
       setSummary(res.data?.summary || { totalExpense: 0, totalIncome: 0, totalTransfer: 0 });
     } catch (err) {
-      toast.error(err.message || 'Failed to load history');
+      if (!cached) toast.error(err.message || 'Failed to load history');
     } finally {
       setLoading(false);
     }
-  }, [search, type, categoryId, paymentMethodId, accountId, dateFrom, dateTo, hasSplits, toast]);
+  }, [cacheScope, search, type, categoryId, paymentMethodId, accountId, dateFrom, dateTo, hasSplits, toast]);
 
   useEffect(() => {
-    const timer = setTimeout(fetchHistory, 180);
+    if (!search.trim()) {
+      fetchHistory();
+      return undefined;
+    }
+    const timer = setTimeout(() => fetchHistory(), 180);
     return () => clearTimeout(timer);
-  }, [fetchHistory]);
+  }, [search, fetchHistory]);
 
   useEffect(() => {
-    const onRefresh = () => fetchHistory();
+    const onRefresh = () => fetchHistory({ silent: true });
     window.addEventListener('hp-data-updated', onRefresh);
     return () => window.removeEventListener('hp-data-updated', onRefresh);
   }, [fetchHistory]);

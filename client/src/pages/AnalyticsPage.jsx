@@ -3,27 +3,43 @@ import { Sparkles, Sliders } from 'lucide-react';
 import ChartCanvas from '../components/ChartCanvas';
 import { useAuth } from '../context/AuthContext';
 import { apiFetch } from '../utils/api';
+import { getCachedUrl, setCachedUrl } from '../utils/metaCache';
 import { formatMoney } from '../utils/format';
 
 export default function AnalyticsPage() {
   const { user } = useAuth();
   const currency = user?.currency || 'INR';
+  const cacheScope = user?.id || 'default';
 
   const [period, setPeriod] = useState('this_month');
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [simDailySpend, setSimDailySpend] = useState(500);
+  const initialAnalytics = getCachedUrl(cacheScope, '/api/analytics/deep?period=this_month');
+  const [data, setData] = useState(() => initialAnalytics);
+  const [loading, setLoading] = useState(() => !initialAnalytics);
+  const [simDailySpend, setSimDailySpend] = useState(() =>
+    initialAnalytics?.dailyAvg > 0 ? Math.round(initialAnalytics.dailyAvg) : 500
+  );
 
   useEffect(() => {
-    setLoading(true);
-    apiFetch(`/api/analytics/deep?period=${period}`)
+    const reqUrl = `/api/analytics/deep?period=${period}`;
+    const cached = getCachedUrl(cacheScope, reqUrl);
+    if (cached) {
+      setData(cached);
+      if (cached.dailyAvg > 0) setSimDailySpend(Math.round(cached.dailyAvg));
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
+    apiFetch(reqUrl)
       .then((res) => {
-        setData(res.data);
-        if (res.data?.dailyAvg > 0) setSimDailySpend(Math.round(res.data.dailyAvg));
+        if (res.data) {
+          setData(res.data);
+          setCachedUrl(cacheScope, reqUrl, res.data);
+          if (res.data.dailyAvg > 0) setSimDailySpend(Math.round(res.data.dailyAvg));
+        }
       })
       .catch(() => {})
       .finally(() => setLoading(false));
-  }, [period]);
+  }, [cacheScope, period]);
 
   const now = new Date();
   const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();

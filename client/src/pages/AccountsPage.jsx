@@ -7,6 +7,7 @@ import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
 import { apiFetch } from '../utils/api';
+import { getCachedUrl, setCachedData, setCachedUrl } from '../utils/metaCache';
 import { formatDisplayMoney } from '../utils/format';
 
 const TYPE_META = {
@@ -23,10 +24,12 @@ export default function AccountsPage() {
   const { privacyMode } = useTheme();
   const toast = useToast();
   const currency = user?.currency || 'INR';
+  const cacheScope = user?.id || 'default';
+  const cachedAccounts = getCachedUrl(cacheScope, '/api/accounts');
 
-  const [accounts, setAccounts] = useState([]);
-  const [totalBalance, setTotalBalance] = useState(0);
-  const [loading, setLoading] = useState(true);
+  const [accounts, setAccounts] = useState(() => cachedAccounts?.items || []);
+  const [totalBalance, setTotalBalance] = useState(() => cachedAccounts?.totalBalance || 0);
+  const [loading, setLoading] = useState(() => !cachedAccounts);
   const [showAdd, setShowAdd] = useState(false);
 
   const [name, setName] = useState('');
@@ -42,21 +45,35 @@ export default function AccountsPage() {
   const [editCreditLimit, setEditCreditLimit] = useState('');
   const [editColor, setEditColor] = useState('#059669');
 
-  const loadAccounts = useCallback(async () => {
-    setLoading(true);
+  const loadAccounts = useCallback(async ({ silent = false } = {}) => {
+    const cached = getCachedUrl(cacheScope, '/api/accounts');
+    if (cached) {
+      setAccounts(cached.items || []);
+      setTotalBalance(cached.totalBalance || 0);
+      setLoading(false);
+    } else if (!silent) {
+      setLoading(true);
+    }
     try {
       const res = await apiFetch('/api/accounts');
+      if (res.data) {
+        setCachedUrl(cacheScope, '/api/accounts', res.data);
+        setCachedData(cacheScope, 'tx_accounts', res.data.items || []);
+      }
       setAccounts(res.data?.items || []);
       setTotalBalance(res.data?.totalBalance || 0);
     } catch (err) {
-      toast.error(err.message || 'Failed to load wallets');
+      if (!cached) toast.error(err.message || 'Failed to load wallets');
     } finally {
       setLoading(false);
     }
-  }, [toast]);
+  }, [cacheScope, toast]);
 
   useEffect(() => {
     loadAccounts();
+    const onRefresh = () => loadAccounts({ silent: true });
+    window.addEventListener('hp-data-updated', onRefresh);
+    return () => window.removeEventListener('hp-data-updated', onRefresh);
   }, [loadAccounts]);
 
   const handleCreate = async (e) => {

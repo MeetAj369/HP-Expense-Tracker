@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
 import { apiFetch } from '../utils/api';
+import { getCachedUrl, setCachedUrl } from '../utils/metaCache';
 import { formatDisplayMoney } from '../utils/format';
 
 export default function SubscriptionsPage() {
@@ -13,23 +14,28 @@ export default function SubscriptionsPage() {
   const { privacyMode } = useTheme();
   const toast = useToast();
   const currency = user?.currency || 'INR';
+  const cacheScope = user?.id || 'default';
+  const subsUrl = '/api/subscriptions?kind=subscription';
+  const cachedSubs = getCachedUrl(cacheScope, subsUrl);
 
-  const [subs, setSubs] = useState([]);
-  const [summary, setSummary] = useState({ activeSubsMonthly: 0, dueSoonCount: 0 });
-  const [loading, setLoading] = useState(true);
+  const [subs, setSubs] = useState(() => cachedSubs?.items || []);
+  const [summary, setSummary] = useState(() => cachedSubs?.summary || { activeSubsMonthly: 0, dueSoonCount: 0 });
+  const [loading, setLoading] = useState(() => !cachedSubs);
 
   const loadSubs = useCallback(async () => {
-    setLoading(true);
+    const cached = getCachedUrl(cacheScope, subsUrl);
+    if (!cached) setLoading(true);
     try {
-      const res = await apiFetch('/api/subscriptions?kind=subscription');
+      const res = await apiFetch(subsUrl);
+      if (res.data) setCachedUrl(cacheScope, subsUrl, res.data);
       setSubs(res.data?.items || []);
       setSummary(res.data?.summary || { activeSubsMonthly: 0, dueSoonCount: 0 });
     } catch (err) {
-      toast.error(err.message || 'Failed to load subscriptions');
+      if (!cached) toast.error(err.message || 'Failed to load subscriptions');
     } finally {
       setLoading(false);
     }
-  }, [toast]);
+  }, [cacheScope, toast]);
 
   useEffect(() => {
     loadSubs();

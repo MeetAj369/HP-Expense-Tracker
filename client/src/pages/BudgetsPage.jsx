@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
 import { apiFetch } from '../utils/api';
+import { getCachedData, getCachedUrl, setCachedData, setCachedUrl } from '../utils/metaCache';
 import { formatDisplayMoney } from '../utils/format';
 
 export default function BudgetsPage() {
@@ -13,14 +14,18 @@ export default function BudgetsPage() {
   const { privacyMode } = useTheme();
   const toast = useToast();
   const currency = user?.currency || 'INR';
+  const cacheScope = user?.id || 'default';
 
   const now = new Date();
   const [month] = useState(now.getMonth() + 1);
   const [year] = useState(now.getFullYear());
+  const budgetUrl = `/api/budgets?month=${month}&year=${year}`;
+  const cachedBudgets = getCachedUrl(cacheScope, budgetUrl);
+  const cachedCats = (getCachedData(cacheScope, 'tx_meta')?.categories || []).filter((c) => c.type === 'expense' || c.type === 'both');
 
-  const [budgets, setBudgets] = useState([]);
-  const [categories, setCategories] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [budgets, setBudgets] = useState(() => cachedBudgets?.items || []);
+  const [categories, setCategories] = useState(() => cachedCats);
+  const [loading, setLoading] = useState(() => !cachedBudgets);
   const [showForm, setShowForm] = useState(false);
 
   const [categoryId, setCategoryId] = useState('');
@@ -30,20 +35,25 @@ export default function BudgetsPage() {
   const [deleteTarget, setDeleteTarget] = useState(null);
 
   const loadData = useCallback(async () => {
-    setLoading(true);
+    const cached = getCachedUrl(cacheScope, budgetUrl);
+    if (!cached) setLoading(true);
     try {
       const [bRes, cRes] = await Promise.all([
-        apiFetch(`/api/budgets?month=${month}&year=${year}`),
+        apiFetch(budgetUrl),
         apiFetch('/api/categories'),
       ]);
+      if (bRes.data) setCachedUrl(cacheScope, budgetUrl, bRes.data);
       setBudgets(bRes.data?.items || []);
-      setCategories((cRes.data || []).filter((c) => c.type === 'expense' || c.type === 'both'));
+      const expCats = (cRes.data || []).filter((c) => c.type === 'expense' || c.type === 'both');
+      setCategories(expCats);
+      const prevMeta = getCachedData(cacheScope, 'tx_meta') || {};
+      if (cRes.data) setCachedData(cacheScope, 'tx_meta', { ...prevMeta, categories: cRes.data });
     } catch (err) {
-      toast.error(err.message || 'Failed to load budgets');
+      if (!cached) toast.error(err.message || 'Failed to load budgets');
     } finally {
       setLoading(false);
     }
-  }, [month, year, toast]);
+  }, [cacheScope, budgetUrl, toast]);
 
   useEffect(() => {
     loadData();

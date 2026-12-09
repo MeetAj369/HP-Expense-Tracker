@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
 import { apiFetch } from '../utils/api';
+import { getCachedUrl, setCachedUrl } from '../utils/metaCache';
 import { formatDisplayMoney } from '../utils/format';
 
 export default function GoalsPage() {
@@ -13,11 +14,13 @@ export default function GoalsPage() {
   const { privacyMode } = useTheme();
   const toast = useToast();
   const currency = user?.currency || 'INR';
+  const cacheScope = user?.id || 'default';
+  const cachedGoals = getCachedUrl(cacheScope, '/api/goals');
 
-  const [goals, setGoals] = useState([]);
-  const [totalSaved, setTotalSaved] = useState(0);
-  const [totalTarget, setTotalTarget] = useState(0);
-  const [loading, setLoading] = useState(true);
+  const [goals, setGoals] = useState(() => cachedGoals?.items || []);
+  const [totalSaved, setTotalSaved] = useState(() => cachedGoals?.totalSaved || 0);
+  const [totalTarget, setTotalTarget] = useState(() => cachedGoals?.totalTarget || 0);
+  const [loading, setLoading] = useState(() => !cachedGoals);
   const [showAdd, setShowAdd] = useState(false);
 
   const [name, setName] = useState('');
@@ -32,18 +35,20 @@ export default function GoalsPage() {
   const [deleteTarget, setDeleteTarget] = useState(null);
 
   const loadGoals = useCallback(async () => {
-    setLoading(true);
+    const cached = getCachedUrl(cacheScope, '/api/goals');
+    if (!cached) setLoading(true);
     try {
       const res = await apiFetch('/api/goals');
+      if (res.data) setCachedUrl(cacheScope, '/api/goals', res.data);
       setGoals(res.data?.items || []);
       setTotalSaved(res.data?.totalSaved || 0);
       setTotalTarget(res.data?.totalTarget || 0);
     } catch (err) {
-      toast.error(err.message || 'Failed to load goals');
+      if (!cached) toast.error(err.message || 'Failed to load goals');
     } finally {
       setLoading(false);
     }
-  }, [toast]);
+  }, [cacheScope, toast]);
 
   useEffect(() => {
     loadGoals();

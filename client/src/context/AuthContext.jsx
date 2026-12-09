@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { apiFetch, getStoredToken, setStoredToken } from '../utils/api';
-import { clearScopedCache } from '../utils/metaCache';
+import { clearScopedCache, prefetchWorkspace } from '../utils/metaCache';
 import { installAudioUnlock, isSoundEnabledLocally, playNotificationChime, pushDeviceNotification } from '../utils/notify';
 import { clearOfflineQueue, getOfflineQueue } from '../utils/offlineQueue';
 import { useTheme } from './ThemeContext';
@@ -85,6 +85,14 @@ export function AuthProvider({ children }) {
     refreshUser();
     installAudioUnlock();
   }, [refreshUser]);
+
+  useEffect(() => {
+    if (!user?.id) return undefined;
+    prefetchWorkspace(user.id, apiFetch);
+    const onMutated = () => prefetchWorkspace(user.id, apiFetch, { force: true });
+    window.addEventListener('hp-data-updated', onMutated);
+    return () => window.removeEventListener('hp-data-updated', onMutated);
+  }, [user?.id]);
 
   // Listen to PWA install prompt
   useEffect(() => {

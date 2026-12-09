@@ -7,6 +7,7 @@ import PaymentMethodVisual from '../components/PaymentMethodVisual';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { apiFetch } from '../utils/api';
+import { getCachedData, getCachedUrl, setCachedData } from '../utils/metaCache';
 import { getCurrencyMeta, toInputDate } from '../utils/format';
 
 export default function FixedFormPage() {
@@ -19,24 +20,36 @@ export default function FixedFormPage() {
 
   const initialKind = searchParams.get('kind') || 'fixed';
   const currencyMeta = getCurrencyMeta(user?.currency || 'INR');
+  const cacheScope = user?.id || 'default';
+  const cachedMeta = getCachedData(cacheScope, 'tx_meta');
+  const cachedAccs = getCachedData(cacheScope, 'tx_accounts') || [];
+  const cachedFixedItem = id ? getCachedUrl(cacheScope, '/api/recurring')?.items?.find((x) => x._id === id) : null;
 
-  const [categories, setCategories] = useState([]);
-  const [paymentMethods, setPaymentMethods] = useState([]);
-  const [accounts, setAccounts] = useState([]);
+  const [categories, setCategories] = useState(() => cachedMeta?.categories || []);
+  const [paymentMethods, setPaymentMethods] = useState(() => cachedMeta?.paymentMethods || []);
+  const [accounts, setAccounts] = useState(() => cachedAccs);
 
-  const [kind, setKind] = useState(initialKind);
-  const [type, setType] = useState(initialKind === 'income' ? 'income' : 'expense');
-  const [title, setTitle] = useState('');
-  const [amount, setAmount] = useState('');
-  const [categoryId, setCategoryId] = useState('');
-  const [paymentMethodId, setPaymentMethodId] = useState('');
-  const [accountId, setAccountId] = useState('');
-  const [frequency, setFrequency] = useState('monthly');
-  const [paymentDay, setPaymentDay] = useState(String(new Date().getDate()));
-  const [startDate, setStartDate] = useState(toInputDate(new Date()));
-  const [endDate, setEndDate] = useState('');
-  const [isActive, setIsActive] = useState(true);
-  const [note, setNote] = useState('');
+  const [kind, setKind] = useState(() => cachedFixedItem?.kind || initialKind);
+  const [type, setType] = useState(() => cachedFixedItem?.type || (initialKind === 'income' ? 'income' : 'expense'));
+  const [title, setTitle] = useState(() => cachedFixedItem?.title || '');
+  const [amount, setAmount] = useState(() => (cachedFixedItem ? String(cachedFixedItem.amount) : ''));
+  const [categoryId, setCategoryId] = useState(() => cachedFixedItem?.categoryId?._id || cachedFixedItem?.categoryId || '');
+  const [paymentMethodId, setPaymentMethodId] = useState(() => {
+    if (cachedFixedItem) return cachedFixedItem.paymentMethodId?._id || cachedFixedItem.paymentMethodId || '';
+    const pms = cachedMeta?.paymentMethods || [];
+    const bankPm = pms.find((p) => p.name.toLowerCase() === 'bank transfer') || pms[0];
+    return bankPm?._id || '';
+  });
+  const [accountId, setAccountId] = useState(() => {
+    if (cachedFixedItem) return cachedFixedItem.accountId?._id || cachedFixedItem.accountId || '';
+    return cachedAccs[0]?._id || '';
+  });
+  const [frequency, setFrequency] = useState(() => cachedFixedItem?.frequency || 'monthly');
+  const [paymentDay, setPaymentDay] = useState(() => String(cachedFixedItem?.paymentDay || new Date().getDate()));
+  const [startDate, setStartDate] = useState(() => (cachedFixedItem ? toInputDate(cachedFixedItem.startDate) : toInputDate(new Date())));
+  const [endDate, setEndDate] = useState(() => (cachedFixedItem?.endDate ? toInputDate(cachedFixedItem.endDate) : ''));
+  const [isActive, setIsActive] = useState(() => (cachedFixedItem ? Boolean(cachedFixedItem.isActive) : true));
+  const [note, setNote] = useState(() => cachedFixedItem?.note || '');
 
   const [saving, setSaving] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -47,15 +60,19 @@ export default function FixedFormPage() {
       apiFetch('/api/payment-methods'),
       apiFetch('/api/accounts'),
     ]).then(([c, pm, a]) => {
-      setCategories(c.data || []);
+      const cats = c.data || [];
       const pms = pm.data || [];
+      const accs = a.data?.items || [];
+      setCategories(cats);
       setPaymentMethods(pms);
-      setAccounts(a.data?.items || []);
+      setAccounts(accs);
+      setCachedData(cacheScope, 'tx_meta', { categories: cats, paymentMethods: pms });
+      setCachedData(cacheScope, 'tx_accounts', accs);
 
       if (!id) {
         const bankPm = pms.find((p) => p.name.toLowerCase() === 'bank transfer') || pms[0];
-        if (bankPm) setPaymentMethodId(bankPm._id);
-        if (a.data?.items?.[0]) setAccountId(a.data.items[0]._id);
+        if (bankPm) setPaymentMethodId((prev) => prev || bankPm._id);
+        if (accs[0]) setAccountId((prev) => prev || accs[0]._id);
       }
     });
 
@@ -80,7 +97,7 @@ export default function FixedFormPage() {
     }
 
     setTimeout(() => nameRef.current?.focus(), 60);
-  }, [id]);
+  }, [cacheScope, id]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();

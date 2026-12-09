@@ -2,8 +2,10 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import DynamicIcon from '../components/DynamicIcon';
 import ConfirmModal from '../components/ConfirmModal';
+import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { apiFetch } from '../utils/api';
+import { getCachedData, getCachedUrl, setCachedData, setCachedUrl } from '../utils/metaCache';
 
 const ICON_OPTIONS = [
   'tag', 'utensils', 'shopping-bag', 'car', 'fuel', 'receipt',
@@ -12,8 +14,11 @@ const ICON_OPTIONS = [
 ];
 
 export default function CategoriesPage() {
+  const { user } = useAuth();
+  const cacheScope = user?.id || 'default';
   const toast = useToast();
-  const [categories, setCategories] = useState([]);
+  const initialCats = getCachedUrl(cacheScope, '/api/categories') || getCachedData(cacheScope, 'tx_meta')?.categories || [];
+  const [categories, setCategories] = useState(() => initialCats);
   const [name, setName] = useState('');
   const [type, setType] = useState('expense');
   const [icon, setIcon] = useState('tag');
@@ -24,11 +29,15 @@ export default function CategoriesPage() {
   const loadCategories = useCallback(async () => {
     try {
       const res = await apiFetch('/api/categories');
-      setCategories(res.data || []);
+      const list = res.data || [];
+      setCategories(list);
+      setCachedUrl(cacheScope, '/api/categories', list);
+      const prevMeta = getCachedData(cacheScope, 'tx_meta') || {};
+      setCachedData(cacheScope, 'tx_meta', { ...prevMeta, categories: list });
     } catch {
       // ignore
     }
-  }, []);
+  }, [cacheScope]);
 
   useEffect(() => {
     loadCategories();
