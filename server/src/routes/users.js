@@ -10,6 +10,7 @@ import Transaction from '../models/Transaction.js';
 import User from '../models/User.js';
 import { requireAuth } from '../middleware/auth.js';
 import { roundMoney } from '../utils/financeHelpers.js';
+import { createRandomFunNotification, ensureDailySmartNotifications } from '../utils/notificationEngine.js';
 
 const router = express.Router();
 router.use(requireAuth);
@@ -33,6 +34,12 @@ const profileSchema = z.object({
     .object({
       enabled: z.boolean(),
       time: z.string().max(10),
+    })
+    .optional(),
+  notificationPrefs: z
+    .object({
+      funAlerts: z.boolean().optional(),
+      soundEnabled: z.boolean().optional(),
     })
     .optional(),
 });
@@ -71,6 +78,12 @@ router.patch('/profile', async (req, res, next) => {
     if (d.profilePhoto !== undefined) user.profilePhoto = d.profilePhoto;
     if (d.avatarPreset !== undefined) user.avatarPreset = d.avatarPreset;
     if (d.dailyReminder !== undefined) user.dailyReminder = d.dailyReminder;
+    if (d.notificationPrefs !== undefined) {
+      user.notificationPrefs = {
+        funAlerts: d.notificationPrefs.funAlerts ?? user.notificationPrefs?.funAlerts ?? true,
+        soundEnabled: d.notificationPrefs.soundEnabled ?? user.notificationPrefs?.soundEnabled ?? true,
+      };
+    }
 
     await user.save();
     return res.json({ status: 'success', message: 'Settings saved.', data: user.toSafeJSON() });
@@ -133,8 +146,12 @@ router.patch('/password', async (req, res, next) => {
 
 router.get('/notifications', async (req, res, next) => {
   try {
-    const items = await Notification.find({ userId: req.userId }).sort({ createdAt: -1 }).limit(30).lean();
-    return res.json({ status: 'success', data: items });
+    await ensureDailySmartNotifications(req.userId, req.user);
+    const [items, unreadCount] = await Promise.all([
+      Notification.find({ userId: req.userId }).sort({ createdAt: -1 }).limit(40).lean(),
+      Notification.countDocuments({ userId: req.userId, isRead: false }),
+    ]);
+    return res.json({ status: 'success', data: items, unreadCount });
   } catch (err) {
     return next(err);
   }
@@ -142,8 +159,48 @@ router.get('/notifications', async (req, res, next) => {
 
 router.patch('/notifications/read', async (req, res, next) => {
   try {
-    await Notification.updateMany({ userId: req.userId, isRead: false }, { $set: { isRead: true } });
-    return res.json({ status: 'success', message: 'Notifications marked as read.' });
+    const targetId = req.body?.id;
+    if (targetId) {
+      await Notification.findOneAndUpdate({ _id: targetId, userId: req.userId }, { $set: { isRead: true } });
+    } else {
+      await Notification.updateMany({ userId: req.userId, isRead: false }, { $set: { isRead: true } });
+    }
+    const unreadCount = await Notification.countDocuments({ userId: req.userId, isRead: false });
+    return res.json({ status: 'success', message: 'Notifications updated.', unreadCount });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.post('/notifications/test', async (req, res, next) => {
+  try {
+    const notif = await createRandomFunNotification(req.userId);
+    const unreadCount = await Notification.countDocuments({ userId: req.userId, isRead: false });
+    return res.status(201).json({
+      status: 'success',
+      message: 'Alert sent!',
+      data: notif,
+      unreadCount,
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.delete('/notifications/:id', async (req, res, next) => {
+  try {
+    await Notification.findOneAndDelete({ _id: req.params.id, userId: req.userId });
+    const unreadCount = await Notification.countDocuments({ userId: req.userId, isRead: false });
+    return res.json({ status: 'success', message: 'Notification dismissed.', unreadCount });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.delete('/notifications', async (req, res, next) => {
+  try {
+    await Notification.deleteMany({ userId: req.userId });
+    return res.json({ status: 'success', message: 'All notifications cleared.', unreadCount: 0 });
   } catch (err) {
     return next(err);
   }

@@ -1,9 +1,9 @@
 import express from 'express';
 import { z } from 'zod';
-import Notification from '../models/Notification.js';
 import SavingsGoal from '../models/SavingsGoal.js';
 import { requireAuth } from '../middleware/auth.js';
 import { roundMoney } from '../utils/financeHelpers.js';
+import { generateGoalNotification } from '../utils/notificationEngine.js';
 
 const router = express.Router();
 router.use(requireAuth);
@@ -44,7 +44,13 @@ router.post('/', async (req, res, next) => {
       icon: d.icon || 'piggy-bank',
       color: d.color || '#059669',
     });
-    return res.status(201).json({ status: 'success', message: 'Savings goal created.', data: goal });
+    const notif = await generateGoalNotification({ userId: req.userId, goal, kind: 'created', user: req.user });
+    return res.status(201).json({
+      status: 'success',
+      message: 'Savings goal created.',
+      data: goal,
+      notifications: notif ? [notif] : [],
+    });
   } catch (err) {
     return next(err);
   }
@@ -63,17 +69,14 @@ router.post('/:id/contribute', async (req, res, next) => {
     goal.contributions.push({ amount: roundMoney(amount), note: String(req.body.note || 'Savings deposit') });
     await goal.save();
 
-    if (goal.currentAmount >= goal.targetAmount) {
-      await Notification.create({
-        userId: req.userId,
-        title: `Goal Completed: ${goal.name}!`,
-        message: `Congratulations! You hit your ₹${goal.targetAmount.toLocaleString('en-IN')} target.`,
-        type: 'success',
-        actionUrl: '/goals',
-      });
-    }
+    const notif = await generateGoalNotification({ userId: req.userId, goal, kind: 'contribute', user: req.user });
 
-    return res.json({ status: 'success', message: 'Contribution added.', data: goal });
+    return res.json({
+      status: 'success',
+      message: 'Contribution added.',
+      data: goal,
+      notifications: notif ? [notif] : [],
+    });
   } catch (err) {
     return next(err);
   }

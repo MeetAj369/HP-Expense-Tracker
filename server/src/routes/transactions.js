@@ -11,6 +11,7 @@ import SavingsGoal from '../models/SavingsGoal.js';
 import Transaction from '../models/Transaction.js';
 import { requireAuth } from '../middleware/auth.js';
 import { applyTransactionBalance, computeNextOccurrence, roundMoney } from '../utils/financeHelpers.js';
+import { generateTransactionNotifications } from '../utils/notificationEngine.js';
 
 const router = express.Router();
 router.use(requireAuth);
@@ -47,44 +48,6 @@ function parseDateSafe(dateStr) {
   }
   const parsed = new Date(dateStr);
   return Number.isNaN(parsed.getTime()) ? new Date() : parsed;
-}
-
-async function checkBudgetThresholdAlerts(userId, tx) {
-  if (tx.type !== 'expense') return;
-  const d = new Date(tx.transactionDate);
-  const month = d.getMonth() + 1;
-  const year = d.getFullYear();
-  const start = new Date(year, month - 1, 1, 0, 0, 0, 0);
-  const end = new Date(year, month, 0, 23, 59, 59, 999);
-
-  if (tx.categoryId) {
-    const budget = await Budget.findOne({ userId, categoryId: tx.categoryId, month, year }).populate('categoryId', 'name');
-    if (budget) {
-      const agg = await Transaction.aggregate([
-        {
-          $match: {
-            userId: new mongoose.Types.ObjectId(userId),
-            type: 'expense',
-            categoryId: new mongoose.Types.ObjectId(tx.categoryId),
-            transactionDate: { $gte: start, $lte: end },
-          },
-        },
-        { $group: { _id: null, total: { $sum: '$amount' } } },
-      ]);
-      const spent = agg[0]?.total || 0;
-      const pct = budget.amount > 0 ? Math.round((spent / budget.amount) * 100) : 0;
-      if (pct >= budget.alertThreshold) {
-        const catName = budget.categoryId?.name || 'Category';
-        await Notification.create({
-          userId,
-          title: pct >= 100 ? `Budget Exceeded: ${catName}` : `Budget Alert: ${catName} at ${pct}%`,
-          message: `You have spent ₹${Math.round(spent).toLocaleString('en-IN')} of ₹${Math.round(budget.amount).toLocaleString('en-IN')} budgeted for ${catName}.`,
-          type: pct >= 100 ? 'danger' : 'warning',
-          actionUrl: '/budgets',
-        });
-      }
-    }
-  }
 }
 
 router.get('/', async (req, res, next) => {
@@ -493,7 +456,7 @@ router.post('/', async (req, res, next) => {
           })
         : Promise.resolve();
 
-    const [, , populated] = await Promise.all([
+    const [, , populated, notifications] = await Promise.all([
       applyTransactionBalance(tx, 1),
       recurringUpdatePromise,
       Transaction.findById(tx._id)
@@ -502,15 +465,14 @@ router.post('/', async (req, res, next) => {
         .populate('toAccountId', 'name icon color')
         .populate('paymentMethodId', 'name icon')
         .lean(),
+      generateTransactionNotifications({ userId: req.userId, user: req.user, tx }),
     ]);
-
-    // Check budget threshold alerts in the background so save returns immediately
-    checkBudgetThresholdAlerts(req.userId, tx).catch(() => {});
 
     return res.status(201).json({
       status: 'success',
       message: 'Transaction saved.',
       data: populated,
+      notifications,
     });
   } catch (err) {
     return next(err);

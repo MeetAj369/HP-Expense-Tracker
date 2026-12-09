@@ -159,9 +159,9 @@ function buildSeedDb() {
   ];
 
   const notifications = [
-    { _id: 'n_1', title: 'Mutual Fund SIP Due Today', message: '₹5,000 Mutual Fund SIP (Nifty 50) is scheduled today. Tap Record to post to ledger.', type: 'warning', isRead: false, actionUrl: '/fixed', createdAt: now.toISOString() },
-    { _id: 'n_2', title: 'Split Reminder: Rahul owes ₹450', message: 'Pending split share from Team Dinner at Barbeque Nation.', type: 'info', isRead: false, actionUrl: '/history', createdAt: now.toISOString() },
-    { _id: 'n_3', title: 'Himalayan Road Trip at 70%', message: 'Only ₹10,500 left to reach your ₹35,000 goal!', type: 'success', isRead: false, actionUrl: '/goals', createdAt: now.toISOString() },
+    { _id: 'n_1', emoji: '📅', title: 'Bill Knock-Knock: Mutual Fund SIP', message: '₹5,000 Mutual Fund SIP (Nifty 50) is scheduled today. Tap to record before late fees say hi!', type: 'bill', category: 'bill', isRead: false, actionUrl: '/fixed', createdAt: now.toISOString() },
+    { _id: 'n_2', emoji: '👀', title: 'Friendly Split Nudge (₹450)', message: 'Rahul still owes ₹450 from Team Dinner at Barbeque Nation. Time for a polite meme + UPI QR!', type: 'fun', category: 'bill', isRead: false, actionUrl: '/history', createdAt: now.toISOString() },
+    { _id: 'n_3', emoji: '🚀', title: 'Himalayan Road Trip at 70%', message: 'Only ₹10,500 left to hit ₹35,000! Keep that savings streak alive.', type: 'celebration', category: 'goal', isRead: false, actionUrl: '/goals', createdAt: now.toISOString() },
   ];
 
   return { user, categories, paymentMethods, accounts, recurring, transactions, budgets, goals, notifications };
@@ -998,12 +998,48 @@ export async function handleStaticRequest(url, options = {}) {
     return { status: 'success', message: 'Password updated successfully.' };
   }
   if (pathname === '/api/users/notifications' && method === 'GET') {
-    return { status: 'success', data: db.notifications };
+    const unreadCount = db.notifications.filter((n) => !n.isRead).length;
+    return { status: 'success', data: db.notifications, unreadCount };
   }
   if (pathname === '/api/users/notifications/read' && method === 'PATCH') {
-    db.notifications.forEach((n) => { n.isRead = true; });
+    if (body?.id) {
+      db.notifications.forEach((n) => {
+        if (n._id === body.id) n.isRead = true;
+      });
+    } else {
+      db.notifications.forEach((n) => {
+        n.isRead = true;
+      });
+    }
     saveDb(db);
-    return { status: 'success', message: 'Marked read.' };
+    return { status: 'success', message: 'Marked read.', unreadCount: db.notifications.filter((n) => !n.isRead).length };
+  }
+  if (pathname === '/api/users/notifications/test' && method === 'POST') {
+    const sample = {
+      _id: `n_${Date.now()}`,
+      emoji: '☕',
+      type: 'fun',
+      category: 'roast',
+      title: 'Coffee Loyalty Detective',
+      message: 'Plot twist: tracking every ₹150 chai & latte builds more wealth than skipping avocados ever could!',
+      actionUrl: '/history',
+      isRead: false,
+      createdAt: new Date().toISOString(),
+    };
+    db.notifications.unshift(sample);
+    saveDb(db);
+    return { status: 'success', message: 'Alert sent!', data: sample, unreadCount: db.notifications.filter((n) => !n.isRead).length };
+  }
+  if (pathname.startsWith('/api/users/notifications/') && method === 'DELETE') {
+    const id = pathname.split('/').pop();
+    db.notifications = db.notifications.filter((n) => n._id !== id);
+    saveDb(db);
+    return { status: 'success', message: 'Dismissed.', unreadCount: db.notifications.filter((n) => !n.isRead).length };
+  }
+  if (pathname === '/api/users/notifications' && method === 'DELETE') {
+    db.notifications = [];
+    saveDb(db);
+    return { status: 'success', message: 'Cleared.', unreadCount: 0 };
   }
   if (pathname === '/api/users/reset-data' && method === 'DELETE') {
     db.transactions = [];

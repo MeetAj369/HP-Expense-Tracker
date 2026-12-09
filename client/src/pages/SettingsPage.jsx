@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import {
   Sun, Moon, Download, Upload, Shield, AlertTriangle,
-  ChevronDown, Bell, CheckCircle2, RefreshCw, LogOut, Smartphone
+  ChevronDown, Bell, CheckCircle2, RefreshCw, LogOut, Smartphone, Sparkles, Volume2
 } from 'lucide-react';
 import ConfirmModal from '../components/ConfirmModal';
 import ProfilePhotoEditor from '../components/ProfilePhotoEditor';
@@ -11,6 +11,14 @@ import { useToast } from '../context/ToastContext';
 import { apiFetch, downloadExportFile } from '../utils/api';
 import { CURRENCY_OPTIONS } from '../utils/format';
 import { getSystemIcon, isIosDevice, isStandalonePwa, useDeviceType } from '../utils/device';
+import {
+  getBrowserNotificationPermission,
+  isBrowserNotifsEnabledLocally,
+  isSoundEnabledLocally,
+  requestBrowserNotificationPermission,
+  setBrowserNotifsEnabledLocally,
+  setSoundEnabledLocally,
+} from '../utils/notify';
 
 export default function SettingsPage() {
   const { user, setUser, canInstallPwa, promptPwaInstall, pendingOfflineCount, syncOfflineQueue, logout } = useAuth();
@@ -27,9 +35,16 @@ export default function SettingsPage() {
   const [monthlyBudget, setMonthlyBudget] = useState(String(user?.monthlyBudget || ''));
   const [currency, setCurrency] = useState(user?.currency || 'INR');
 
-  // Reminder
+  // Reminder & Notification Studio
   const [reminderEnabled, setReminderEnabled] = useState(Boolean(user?.dailyReminder?.enabled));
   const [reminderTime, setReminderTime] = useState(user?.dailyReminder?.time || '21:00');
+  const [funAlerts, setFunAlerts] = useState(user?.notificationPrefs?.funAlerts !== false);
+  const [soundEnabled, setSoundEnabled] = useState(
+    user?.notificationPrefs?.soundEnabled !== false && isSoundEnabledLocally()
+  );
+  const [browserPerm, setBrowserPerm] = useState(getBrowserNotificationPermission);
+  const [browserPushEnabled, setBrowserPushEnabled] = useState(isBrowserNotifsEnabledLocally);
+  const [testingNotif, setTestingNotif] = useState(false);
   const [showReliability, setShowReliability] = useState(false);
 
   // Password
@@ -78,8 +93,9 @@ export default function SettingsPage() {
 
   const handleToggleReminder = async () => {
     const nextEnabled = !reminderEnabled;
-    if (nextEnabled && 'Notification' in window && Notification.permission === 'default') {
-      await Notification.requestPermission().catch(() => {});
+    if (nextEnabled) {
+      const perm = await requestBrowserNotificationPermission();
+      setBrowserPerm(perm);
     }
     setReminderEnabled(nextEnabled);
     try {
@@ -91,6 +107,66 @@ export default function SettingsPage() {
       toast.success(nextEnabled ? 'Daily reminder enabled' : 'Daily reminder paused');
     } catch (err) {
       toast.error(err.message || 'Failed');
+    }
+  };
+
+  const handleToggleFunAlerts = async () => {
+    const next = !funAlerts;
+    setFunAlerts(next);
+    try {
+      const res = await apiFetch('/api/users/profile', {
+        method: 'PATCH',
+        body: { notificationPrefs: { funAlerts: next } },
+      });
+      setUser(res.data);
+      toast.success(next ? 'Fun roasts & milestones enabled!' : 'Switched to essential alerts only');
+    } catch (err) {
+      toast.error(err.message || 'Failed');
+    }
+  };
+
+  const handleToggleSound = async () => {
+    const next = !soundEnabled;
+    setSoundEnabled(next);
+    setSoundEnabledLocally(next);
+    try {
+      const res = await apiFetch('/api/users/profile', {
+        method: 'PATCH',
+        body: { notificationPrefs: { soundEnabled: next } },
+      });
+      setUser(res.data);
+    } catch {}
+  };
+
+  const handleEnableBrowserAlerts = async () => {
+    if (browserPerm === 'granted') {
+      const next = !browserPushEnabled;
+      setBrowserPushEnabled(next);
+      setBrowserNotifsEnabledLocally(next);
+      toast.success(next ? 'Device push alerts enabled' : 'Device push alerts paused');
+      return;
+    }
+    const perm = await requestBrowserNotificationPermission();
+    setBrowserPerm(perm);
+    if (perm === 'granted') {
+      setBrowserPushEnabled(true);
+      toast.success('Device notifications enabled!');
+    } else if (perm === 'denied') {
+      toast.error('Notifications blocked in browser settings — allow them in your site lock icon.');
+    }
+  };
+
+  const handleSendTestAlert = async () => {
+    setTestingNotif(true);
+    try {
+      const res = await apiFetch('/api/users/notifications/test', { method: 'POST' });
+      if (res.data) {
+        window.dispatchEvent(new CustomEvent('hp-notifications-arrived', { detail: [res.data] }));
+      }
+    } catch (err) {
+      toast.error(err.message || 'Could not trigger test alert');
+    } finally {
+      setTestingNotif(false);
     }
   };
 
@@ -277,8 +353,94 @@ export default function SettingsPage() {
         </button>
       </form>
 
-      {/* Daily Reminder & Reliability */}
-      <section className="rounded-3xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800 p-5 space-y-3">
+      {/* Smart Notifications & Alerts Studio */}
+      <section id="notifications-studio" className="rounded-3xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800 p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-500">Smart Notifications &amp; Vibes</h2>
+            <p className="text-xs text-zinc-400 mt-0.5">
+              Get funny coffee roasts, payday cheers, bill knock-knocks &amp; browser push alerts.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            {browserPerm !== 'unsupported' && (
+              <button
+                type="button"
+                onClick={handleEnableBrowserAlerts}
+                className={`px-3 py-1.5 rounded-xl border text-xs font-semibold transition ${
+                  browserPerm === 'granted' && browserPushEnabled
+                    ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                    : browserPerm === 'denied'
+                      ? 'border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-400'
+                      : 'border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-900'
+                }`}
+              >
+                {browserPerm === 'granted'
+                  ? browserPushEnabled
+                    ? 'Device Push: On'
+                    : 'Device Push: Off'
+                  : browserPerm === 'denied'
+                    ? 'Blocked in Browser'
+                    : 'Enable Push Alerts'}
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={testingNotif}
+              onClick={handleSendTestAlert}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl hp-accent-btn text-xs font-semibold disabled:opacity-60"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>{testingNotif ? 'Sending...' : 'Send Test Alert'}</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Fun Roasts & Milestones Switch */}
+        <div className="flex items-center justify-between gap-3 pt-1">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-violet-500/10 text-violet-600 dark:text-violet-400 flex items-center justify-center">
+              <Sparkles className="w-4 h-4" />
+            </div>
+            <div>
+              <div className="text-sm font-semibold">Fun Roasts, Streaks &amp; Cheers</div>
+              <div className="text-xs text-zinc-500">Witty messages for coffee runs, late-night orders, paydays &amp; goal milestones.</div>
+            </div>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={funAlerts}
+            onClick={handleToggleFunAlerts}
+            className={`w-11 h-6 rounded-full p-0.5 transition shrink-0 ${funAlerts ? 'bg-emerald-600' : 'bg-zinc-300 dark:bg-zinc-700'}`}
+          >
+            <div className={`w-5 h-5 rounded-full bg-white shadow transition-transform ${funAlerts ? 'translate-x-5' : 'translate-x-0'}`} />
+          </button>
+        </div>
+
+        {/* Sound Chime Switch */}
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400 flex items-center justify-center">
+              <Volume2 className="w-4 h-4" />
+            </div>
+            <div>
+              <div className="text-sm font-semibold">Soft Alert Chime</div>
+              <div className="text-xs text-zinc-500">Play a gentle crisp ding when new alerts arrive.</div>
+            </div>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={soundEnabled}
+            onClick={handleToggleSound}
+            className={`w-11 h-6 rounded-full p-0.5 transition shrink-0 ${soundEnabled ? 'bg-emerald-600' : 'bg-zinc-300 dark:bg-zinc-700'}`}
+          >
+            <div className={`w-5 h-5 rounded-full bg-white shadow transition-transform ${soundEnabled ? 'translate-x-5' : 'translate-x-0'}`} />
+          </button>
+        </div>
+
+        {/* Daily Check-in Reminder */}
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center">
@@ -286,7 +448,7 @@ export default function SettingsPage() {
             </div>
             <div>
               <div className="text-sm font-semibold">Remind me every day</div>
-              <div className="text-xs text-zinc-500">&ldquo;Don&apos;t forget to record today&apos;s expenses.&rdquo;</div>
+              <div className="text-xs text-zinc-500">&ldquo;Zero-Spend Zen Day... or did today&apos;s chai slip by?&rdquo;</div>
             </div>
           </div>
           <div className="flex items-center gap-2">
@@ -303,7 +465,7 @@ export default function SettingsPage() {
               role="switch"
               aria-checked={reminderEnabled}
               onClick={handleToggleReminder}
-              className={`w-11 h-6 rounded-full p-0.5 transition ${reminderEnabled ? 'bg-emerald-600' : 'bg-zinc-300 dark:bg-zinc-700'}`}
+              className={`w-11 h-6 rounded-full p-0.5 transition shrink-0 ${reminderEnabled ? 'bg-emerald-600' : 'bg-zinc-300 dark:bg-zinc-700'}`}
             >
               <div className={`w-5 h-5 rounded-full bg-white shadow transition-transform ${reminderEnabled ? 'translate-x-5' : 'translate-x-0'}`} />
             </button>
@@ -316,15 +478,16 @@ export default function SettingsPage() {
           className="inline-flex items-center gap-1 text-xs font-semibold text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
         >
           <ChevronDown className={`w-3.5 h-3.5 transition ${showReliability ? 'rotate-180' : ''}`} />
-          <span>How reliable is this?</span>
+          <span>How device &amp; PWA alerts work</span>
         </button>
 
         {showReliability && (
           <div className="p-3.5 rounded-2xl bg-zinc-50 dark:bg-zinc-900 text-xs text-zinc-600 dark:text-zinc-400 space-y-1.5 leading-relaxed">
-            <p>Browsers limit exact background wakeups when a tab is closed. Here is how reminders work:</p>
+            <p>All transactions, budgets, goals, and upcoming bills generate alerts inside your Bell Center AND push to your device when allowed:</p>
             <ul className="list-disc pl-4 space-y-1">
-              <li>When open or installed on your device, you receive a notification at your scheduled time.</li>
-              <li>Whenever you open the app past your reminder time with ₹0 recorded today, a quick reminder banner appears on your Dashboard.</li>
+              <li>When device notifications are enabled, expenses, income paydays, budget alerts, and daily check-ins trigger OS banners via the PWA Service Worker.</li>
+              <li>On iOS, install via Share &rarr; Add to Home Screen first (iOS 16.4+), then tap Enable Push Alerts above.</li>
+              <li>Whenever you open the app past your reminder time with ₹0 logged today, both an inbox alert and Dashboard banner prompt you automatically.</li>
             </ul>
           </div>
         )}

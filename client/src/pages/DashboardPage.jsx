@@ -25,7 +25,7 @@ const QUICK_STARTER_CHIPS = [
 ];
 
 export default function DashboardPage() {
-  const { user } = useAuth();
+  const { user, setUnreadNotifications } = useAuth();
   const { privacyMode } = useTheme();
   const toast = useToast();
   const currency = user?.currency || 'INR';
@@ -63,12 +63,15 @@ export default function DashboardPage() {
       const res = await apiFetch(`/api/dashboard/summary?range=${selectedRange}`);
       setData(res.data);
       setCachedData(cacheScope, cacheKey, res.data);
+      if (typeof res.data?.unreadNotifications === 'number') {
+        setUnreadNotifications(res.data.unreadNotifications);
+      }
     } catch {
       // ignore if offline fallback didn't cache yet
     } finally {
       setLoading(false);
     }
-  }, [cacheScope, range]);
+  }, [cacheScope, range, setUnreadNotifications]);
 
   const handleQuickLog = async (e) => {
     e.preventDefault();

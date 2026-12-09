@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { apiFetch, getStoredToken, setStoredToken } from '../utils/api';
 import { clearScopedCache } from '../utils/metaCache';
+import { playNotificationChime, pushDeviceNotification } from '../utils/notify';
 import { clearOfflineQueue, getOfflineQueue } from '../utils/offlineQueue';
 import { useTheme } from './ThemeContext';
 import { useToast } from './ToastContext';
@@ -132,6 +133,72 @@ export function AuthProvider({ children }) {
       window.removeEventListener('hp-offline-queue-change', onQueueChange);
     };
   }, [syncOfflineQueue]);
+
+  // Live Notification Bridge: updates bell counter, plays chime, displays witty toast, and pushes OS notification
+  useEffect(() => {
+    const onNotifs = (e) => {
+      const list = Array.isArray(e.detail) ? e.detail : [];
+      if (!list.length) return;
+      setUnreadNotifications((prev) => prev + list.length);
+      if (user?.notificationPrefs?.soundEnabled !== false) {
+        playNotificationChime();
+      }
+      list.forEach((n, idx) => {
+        const label = `${n.emoji || '🔔'} ${n.title}${n.message ? ` — ${n.message}` : ''}`;
+        setTimeout(() => {
+          if (n.type === 'danger') toast.error(label);
+          else if (n.type === 'warning') toast.warning(label);
+          else if (n.type === 'celebration' || n.type === 'success') toast.success(label);
+          else toast.info(label);
+        }, idx * 250);
+
+        pushDeviceNotification({
+          title: `${n.emoji || '🔔'} ${n.title}`,
+          body: n.message || '',
+          url: n.actionUrl || '/',
+          tag: n._id || n.dedupeKey || `hp-notif-${Date.now()}-${idx}`,
+        });
+      });
+    };
+
+    window.addEventListener('hp-notifications-arrived', onNotifs);
+    return () => window.removeEventListener('hp-notifications-arrived', onNotifs);
+  }, [toast, user?.notificationPrefs?.soundEnabled]);
+
+  // Active Daily Reminder Scheduler when PWA / tab is open
+  useEffect(() => {
+    if (!user?.dailyReminder?.enabled) return undefined;
+    const checkReminder = () => {
+      const now = new Date();
+      const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+      const firedKey = `hp_daily_rem_fired_${user.id || 'u'}_${todayKey}`;
+      if (localStorage.getItem(firedKey)) return;
+
+      const [rh = 21, rm = 0] = String(user.dailyReminder.time || '21:00').split(':').map(Number);
+      const isDue = now.getHours() > rh || (now.getHours() === rh && now.getMinutes() >= rm);
+      if (!isDue) return;
+
+      localStorage.setItem(firedKey, '1');
+      window.dispatchEvent(
+        new CustomEvent('hp-notifications-arrived', {
+          detail: [
+            {
+              _id: `daily_rem_${todayKey}`,
+              emoji: '🧘',
+              type: 'reminder',
+              category: 'reminder',
+              title: 'Daily Check-In: Did Any Chai Slip By?',
+              message: "Quick 10-second log keeps your budget streak crisp and future-you chill!",
+              actionUrl: '/add',
+            },
+          ],
+        })
+      );
+    };
+    checkReminder();
+    const timer = setInterval(checkReminder, 45_000);
+    return () => clearInterval(timer);
+  }, [user?.dailyReminder?.enabled, user?.dailyReminder?.time, user?.id]);
 
   const login = async (email, password) => {
     const res = await apiFetch('/api/auth/login', {

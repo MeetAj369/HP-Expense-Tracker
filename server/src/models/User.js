@@ -49,6 +49,10 @@ const userSchema = new mongoose.Schema(
       enabled: { type: Boolean, default: false },
       time: { type: String, default: '21:00' },
     },
+    notificationPrefs: {
+      funAlerts: { type: Boolean, default: true },
+      soundEnabled: { type: Boolean, default: true },
+    },
     brandSettings: {
       appName: { type: String, default: 'HP' },
       subtitle: { type: String, default: 'Personal Expense Tracker' },
@@ -82,6 +86,7 @@ userSchema.methods.toSafeJSON = function toSafeJSON() {
     profilePhoto: this.profilePhoto || '',
     avatarPreset: this.avatarPreset || 'emerald',
     dailyReminder: this.dailyReminder,
+    notificationPrefs: this.notificationPrefs || { funAlerts: true, soundEnabled: true },
     brandSettings: this.brandSettings,
     isDemo: this.isDemo,
     createdAt: this.createdAt,

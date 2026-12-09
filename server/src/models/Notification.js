@@ -22,8 +22,22 @@ const notificationSchema = new mongoose.Schema(
     },
     type: {
       type: String,
-      enum: ['info', 'success', 'warning', 'danger'],
+      enum: ['info', 'success', 'warning', 'danger', 'fun', 'celebration', 'reminder', 'bill'],
       default: 'info',
+    },
+    category: {
+      type: String,
+      enum: ['roast', 'celebration', 'bill', 'budget', 'goal', 'insight', 'reminder', 'system'],
+      default: 'insight',
+    },
+    emoji: {
+      type: String,
+      default: '🔔',
+      maxlength: 16,
+    },
+    dedupeKey: {
+      type: String,
+      index: true,
     },
     isRead: {
       type: Boolean,
@@ -37,5 +51,7 @@ const notificationSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+notificationSchema.index({ userId: 1, dedupeKey: 1 }, { sparse: true });
 
 export default mongoose.model('Notification', notificationSchema);

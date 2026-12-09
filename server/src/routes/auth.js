@@ -6,6 +6,7 @@ import Notification from '../models/Notification.js';
 import { requireAuth, signToken } from '../middleware/auth.js';
 import { createStarterAccountsForUser, ensureSystemDefaults } from '../seed/seedData.js';
 import { getDbStatus } from '../config/db.js';
+import { ensureDailySmartNotifications } from '../utils/notificationEngine.js';
 
 const router = express.Router();
 
@@ -96,6 +97,7 @@ router.post('/login', async (req, res, next) => {
 
 router.get('/me', requireAuth, async (req, res, next) => {
   try {
+    await ensureDailySmartNotifications(req.userId, req.user);
     const unreadNotifications = await Notification.countDocuments({ userId: req.userId, isRead: false });
     return res.json({
       status: 'success',

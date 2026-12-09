@@ -22,7 +22,11 @@ export function setStoredToken(token) {
 
 export async function apiFetch(url, options = {}) {
   if (forceStatic) {
-    return handleStaticRequest(url, options);
+    const res = await handleStaticRequest(url, options);
+    if (typeof window !== 'undefined' && Array.isArray(res?.notifications) && res.notifications.length > 0) {
+      window.dispatchEvent(new CustomEvent('hp-notifications-arrived', { detail: res.notifications }));
+    }
+    return res;
   }
 
   const token = getStoredToken();
@@ -54,6 +58,9 @@ export async function apiFetch(url, options = {}) {
         const error = new Error(data.message || `Request failed (${res.status})`);
         error.status = res.status;
         throw error;
+      }
+      if (typeof window !== 'undefined' && Array.isArray(data?.notifications) && data.notifications.length > 0) {
+        window.dispatchEvent(new CustomEvent('hp-notifications-arrived', { detail: data.notifications }));
       }
       return data;
     }

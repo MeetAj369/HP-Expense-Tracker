@@ -8,11 +8,13 @@ import {
 } from 'lucide-react';
 import BrandLogo from './BrandLogo';
 import CommandPalette from './CommandPalette';
+import NotificationCenter from './NotificationCenter';
 import UserAvatar from './UserAvatar';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { apiFetch } from '../utils/api';
 import { getSystemIcon, useDeviceType } from '../utils/device';
+import { isSoundEnabledLocally, setSoundEnabledLocally } from '../utils/notify';
 
 const PRIMARY_NAV = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
@@ -56,6 +58,9 @@ export default function AppShell({ children }) {
   const [cmdOpen, setCmdOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
+  const [notifLoading, setNotifLoading] = useState(false);
+  const [sendingTestNotif, setSendingTestNotif] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState(isSoundEnabledLocally);
 
   // Hide bottom tab bar on focused data-entry routes just like reference app
   const isFocusedEntry =
@@ -83,21 +88,113 @@ export default function AppShell({ children }) {
     localStorage.setItem('hp_sidebar_collapsed', next ? '1' : '0');
   };
 
+  // Load initial smart notifications cleanly & keep live feed synced
+  useEffect(() => {
+    if (!user?.id) return undefined;
+    let active = true;
+    apiFetch('/api/users/notifications')
+      .then((res) => {
+        if (!active) return;
+        const items = res.data || [];
+        setNotifications(items);
+        if (typeof res.unreadCount === 'number') {
+          setUnreadNotifications(res.unreadCount);
+        }
+      })
+      .catch(() => {});
+
+    const onIncoming = (e) => {
+      const arrived = Array.isArray(e.detail) ? e.detail : [];
+      if (!arrived.length) return;
+      setNotifications((prev) => {
+        const seen = new Set(prev.map((x) => x._id));
+        const fresh = arrived.filter((x) => !seen.has(x._id));
+        return [...fresh, ...prev].slice(0, 40);
+      });
+    };
+    window.addEventListener('hp-notifications-arrived', onIncoming);
+    return () => {
+      active = false;
+      window.removeEventListener('hp-notifications-arrived', onIncoming);
+    };
+  }, [user?.id, setUnreadNotifications]);
+
   const handleOpenNotifications = async () => {
     const nextOpen = !notifOpen;
     setNotifOpen(nextOpen);
     if (nextOpen) {
+      setNotifLoading(true);
       try {
         const res = await apiFetch('/api/users/notifications');
         setNotifications(res.data || []);
-        if (unreadNotifications > 0) {
-          await apiFetch('/api/users/notifications/read', { method: 'PATCH' });
-          setUnreadNotifications(0);
+        if (typeof res.unreadCount === 'number') {
+          setUnreadNotifications(res.unreadCount);
         }
       } catch {
         // ignore offline
+      } finally {
+        setNotifLoading(false);
       }
     }
+  };
+
+  const handleMarkOneRead = async (id) => {
+    setNotifications((prev) => prev.map((n) => (n._id === id ? { ...n, isRead: true } : n)));
+    setUnreadNotifications((c) => Math.max(0, c - 1));
+    try {
+      const res = await apiFetch('/api/users/notifications/read', { method: 'PATCH', body: { id } });
+      if (typeof res.unreadCount === 'number') setUnreadNotifications(res.unreadCount);
+    } catch {}
+  };
+
+  const handleMarkAllRead = async () => {
+    setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+    setUnreadNotifications(0);
+    try {
+      await apiFetch('/api/users/notifications/read', { method: 'PATCH' });
+    } catch {}
+  };
+
+  const handleDismissNotification = async (id) => {
+    const target = notifications.find((n) => n._id === id);
+    setNotifications((prev) => prev.filter((n) => n._id !== id));
+    if (target && !target.isRead) setUnreadNotifications((c) => Math.max(0, c - 1));
+    try {
+      const res = await apiFetch(`/api/users/notifications/${id}`, { method: 'DELETE' });
+      if (typeof res.unreadCount === 'number') setUnreadNotifications(res.unreadCount);
+    } catch {}
+  };
+
+  const handleClearAllNotifications = async () => {
+    setNotifications([]);
+    setUnreadNotifications(0);
+    try {
+      await apiFetch('/api/users/notifications', { method: 'DELETE' });
+    } catch {}
+  };
+
+  const handleSendTestNotification = async () => {
+    if (sendingTestNotif) return;
+    setSendingTestNotif(true);
+    try {
+      const res = await apiFetch('/api/users/notifications/test', { method: 'POST' });
+      if (res.data) {
+        window.dispatchEvent(new CustomEvent('hp-notifications-arrived', { detail: [res.data] }));
+      }
+      if (typeof res.unreadCount === 'number') {
+        setUnreadNotifications(res.unreadCount);
+      }
+    } catch {}
+    setSendingTestNotif(false);
+  };
+
+  const handleToggleSound = async () => {
+    const next = !soundEnabled;
+    setSoundEnabled(next);
+    setSoundEnabledLocally(next);
+    try {
+      await apiFetch('/api/users/profile', { method: 'PATCH', body: { notificationPrefs: { soundEnabled: next } } });
+    } catch {}
   };
 
   const cycleTheme = async () => {
@@ -312,45 +409,40 @@ export default function AppShell({ children }) {
                 <button
                   type="button"
                   onClick={handleOpenNotifications}
-                  className="relative p-2 rounded-xl text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                  className={`relative p-2 rounded-xl transition ${
+                    notifOpen
+                      ? 'hp-accent-soft'
+                      : 'text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                  }`}
                   aria-label="Notifications"
                 >
                   <Bell className="w-4 h-4" />
                   {unreadNotifications > 0 && (
-                    <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white dark:ring-[#0e0e13]" />
+                    <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold flex items-center justify-center ring-2 ring-white dark:ring-[#0e0e13] tabular-nums">
+                      {unreadNotifications > 9 ? '9+' : unreadNotifications}
+                    </span>
                   )}
                 </button>
 
-                {notifOpen && (
-                  <div className="absolute right-0 mt-2 w-80 max-w-[90vw] rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-2xl p-3 z-40">
-                    <div className="flex items-center justify-between pb-2 mb-2 border-b border-zinc-100 dark:border-zinc-800">
-                      <span className="text-xs font-bold uppercase tracking-wider text-zinc-500">Alerts & Insights</span>
-                      <button onClick={() => setNotifOpen(false)} className="text-zinc-400 hover:text-zinc-600">
-                        <X className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                    <div className="max-h-72 overflow-y-auto space-y-2">
-                      {notifications.length === 0 ? (
-                        <div className="text-xs text-zinc-400 py-6 text-center">No notifications right now</div>
-                      ) : (
-                        notifications.map((n) => (
-                          <button
-                            key={n._id}
-                            type="button"
-                            onClick={() => {
-                              setNotifOpen(false);
-                              if (n.actionUrl) navigate(n.actionUrl);
-                            }}
-                            className="w-full text-left p-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-800/60 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition"
-                          >
-                            <div className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">{n.title}</div>
-                            <div className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">{n.message}</div>
-                          </button>
-                        ))
-                      )}
-                    </div>
-                  </div>
-                )}
+                <NotificationCenter
+                  open={notifOpen}
+                  onClose={() => setNotifOpen(false)}
+                  notifications={notifications}
+                  unreadCount={unreadNotifications}
+                  loading={notifLoading}
+                  sendingTest={sendingTestNotif}
+                  soundEnabled={soundEnabled}
+                  onToggleSound={handleToggleSound}
+                  onNavigate={(url) => {
+                    setNotifOpen(false);
+                    navigate(url);
+                  }}
+                  onMarkRead={handleMarkOneRead}
+                  onMarkAllRead={handleMarkAllRead}
+                  onDismiss={handleDismissNotification}
+                  onClearAll={handleClearAllNotifications}
+                  onSendTest={handleSendTestNotification}
+                />
               </div>
 
               {/* Mobile More Drawer trigger (Settings inside drawer) */}
