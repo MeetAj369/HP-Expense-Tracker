@@ -10,6 +10,7 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { apiFetch } from '../utils/api';
 import { getCachedData, setCachedData } from '../utils/metaCache';
+import { unlockNotificationAudio } from '../utils/notify';
 import { getCurrencyMeta, toInputDate } from '../utils/format';
 import { parseQuickEntry } from '../utils/nlpParser';
 import { enqueueOfflineTransaction } from '../utils/offlineQueue';
@@ -215,6 +216,7 @@ export default function AddTransactionPage() {
       amountInputRef.current?.focus();
       return;
     }
+    unlockNotificationAudio();
     if (type === 'transfer' && (!accountId || !toAccountId || accountId === toAccountId)) {
       toast.error('Please select two different wallets for a transfer.');
       return;

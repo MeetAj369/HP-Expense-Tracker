@@ -12,9 +12,17 @@ import NotificationCenter from './NotificationCenter';
 import UserAvatar from './UserAvatar';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
+import { useToast } from '../context/ToastContext';
 import { apiFetch } from '../utils/api';
 import { getSystemIcon, useDeviceType } from '../utils/device';
-import { isSoundEnabledLocally, setSoundEnabledLocally } from '../utils/notify';
+import {
+  getBrowserNotificationPermission,
+  isSoundEnabledLocally,
+  playNotificationChime,
+  requestBrowserNotificationPermission,
+  setSoundEnabledLocally,
+  unlockNotificationAudio,
+} from '../utils/notify';
 
 const PRIMARY_NAV = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
@@ -38,6 +46,7 @@ const SECONDARY_NAV = [
 export default function AppShell({ children }) {
   const {
     user,
+    setUser,
     logout,
     unreadNotifications,
     setUnreadNotifications,
@@ -47,6 +56,7 @@ export default function AppShell({ children }) {
     canInstallPwa,
     promptPwaInstall,
   } = useAuth();
+  const toast = useToast();
   const { themePreference, setThemePreference, privacyMode, togglePrivacyMode } = useTheme();
   const deviceType = useDeviceType();
   const isMobileView = deviceType === 'mobile';
@@ -62,6 +72,22 @@ export default function AppShell({ children }) {
   const [notifLoading, setNotifLoading] = useState(false);
   const [sendingTestNotif, setSendingTestNotif] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(isSoundEnabledLocally);
+
+  useEffect(() => {
+    if (typeof user?.notificationPrefs?.soundEnabled === 'boolean') {
+      const serverSound = user.notificationPrefs.soundEnabled;
+      setSoundEnabled(serverSound);
+      if (isSoundEnabledLocally() !== serverSound) {
+        setSoundEnabledLocally(serverSound);
+      }
+    }
+  }, [user?.notificationPrefs?.soundEnabled]);
+
+  useEffect(() => {
+    const onSoundSync = (e) => setSoundEnabled(Boolean(e.detail));
+    window.addEventListener('hp-sound-pref-changed', onSoundSync);
+    return () => window.removeEventListener('hp-sound-pref-changed', onSoundSync);
+  }, []);
 
   // Hide bottom tab bar on focused data-entry routes just like reference app
   const isFocusedEntry =
@@ -121,6 +147,7 @@ export default function AppShell({ children }) {
   }, [user?.id, setUnreadNotifications]);
 
   const handleOpenNotifications = async () => {
+    unlockNotificationAudio();
     const nextOpen = !notifOpen;
     setNotifOpen(nextOpen);
     if (nextOpen) {
@@ -176,8 +203,13 @@ export default function AppShell({ children }) {
 
   const handleSendTestNotification = async () => {
     if (sendingTestNotif) return;
+    unlockNotificationAudio();
     setSendingTestNotif(true);
     try {
+      let perm = getBrowserNotificationPermission();
+      if (perm === 'default') {
+        perm = await requestBrowserNotificationPermission();
+      }
       const res = await apiFetch('/api/users/notifications/test', { method: 'POST' });
       if (res.data) {
         window.dispatchEvent(new CustomEvent('hp-notifications-arrived', { detail: [res.data] }));
@@ -185,16 +217,27 @@ export default function AppShell({ children }) {
       if (typeof res.unreadCount === 'number') {
         setUnreadNotifications(res.unreadCount);
       }
+      if (perm === 'denied') {
+        toast.info('In-app alert sent! Allow notifications in browser lock settings for OS popups.');
+      }
     } catch {}
     setSendingTestNotif(false);
   };
 
   const handleToggleSound = async () => {
+    unlockNotificationAudio();
     const next = !soundEnabled;
     setSoundEnabled(next);
     setSoundEnabledLocally(next);
+    if (next) {
+      playNotificationChime({ force: true });
+      toast.success('🔊 Alert chime on!');
+    } else {
+      toast.info('🔇 Alert chime muted');
+    }
     try {
-      await apiFetch('/api/users/profile', { method: 'PATCH', body: { notificationPrefs: { soundEnabled: next } } });
+      const res = await apiFetch('/api/users/profile', { method: 'PATCH', body: { notificationPrefs: { soundEnabled: next } } });
+      if (res?.data) setUser(res.data);
     } catch {}
   };
 

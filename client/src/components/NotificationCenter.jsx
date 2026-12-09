@@ -1,15 +1,19 @@
 import React, { useMemo, useState } from 'react';
 import {
-  Sparkles, CheckCheck, Trash2, X, Volume2, VolumeX, ArrowRight, BellRing, Check
+  Sparkles, CheckCheck, Trash2, X, Volume2, VolumeX, ArrowRight, BellRing, Check, Bell
 } from 'lucide-react';
-import { formatTimeAgo } from '../utils/notify';
-import { useDeviceType } from '../utils/device';
+import {
+  formatTimeAgo,
+  getBrowserNotificationPermission,
+  requestBrowserNotificationPermission,
+} from '../utils/notify';
+import { isIosDevice, isStandalonePwa, useDeviceType } from '../utils/device';
 
 const FILTER_TABS = [
   { id: 'all', label: 'All' },
   { id: 'unread', label: 'Unread' },
-  { id: 'fun', label: '🌶️ Fun & Roasts' },
-  { id: 'bills', label: '💸 Budgets & Bills' },
+  { id: 'fun', label: '🌶️ Fun' },
+  { id: 'bills', label: '💸 Bills' },
   { id: 'wins', label: '🎉 Wins' },
 ];
 
@@ -48,7 +52,9 @@ export default function NotificationCenter({
   onSendTest,
 }) {
   const [tab, setTab] = useState('all');
+  const [permState, setPermState] = useState(getBrowserNotificationPermission);
   const isMobileView = useDeviceType() === 'mobile';
+  const showIosInstallPushHint = isIosDevice() && !isStandalonePwa() && permState === 'unsupported';
 
   const filtered = useMemo(
     () => notifications.filter((n) => matchesTab(n, tab)),
@@ -139,8 +145,8 @@ export default function NotificationCenter({
           </div>
         </div>
 
-        {/* Category Filter Tabs */}
-        <div className="px-3 py-2 border-b border-zinc-100 dark:border-zinc-800/60 flex items-center gap-1.5 overflow-x-auto">
+        {/* Category Filter Tabs (clean horizontal layout with no scrollbar overlap) */}
+        <div className="px-3 py-2 border-b border-zinc-100 dark:border-zinc-800/60 flex items-center gap-1 overflow-x-auto no-scrollbar">
           {FILTER_TABS.map((t) => (
             <button
               key={t.id}
@@ -156,6 +162,35 @@ export default function NotificationCenter({
             </button>
           ))}
         </div>
+
+        {/* Device Push Permission / Status Hint Banner */}
+        {(permState === 'default' || showIosInstallPushHint || !soundEnabled) && (
+          <div className="px-3.5 py-2 bg-zinc-50 dark:bg-zinc-900/80 border-b border-zinc-100 dark:border-zinc-800/80 flex items-center justify-between gap-2 text-[11px]">
+            {permState === 'default' ? (
+              <>
+                <span className="text-zinc-600 dark:text-zinc-300 truncate">Allow browser alerts for popups</span>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const next = await requestBrowserNotificationPermission();
+                    setPermState(next);
+                  }}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg hp-accent-btn font-semibold shrink-0"
+                >
+                  <Bell className="w-3 h-3" /> Enable
+                </button>
+              </>
+            ) : showIosInstallPushHint ? (
+              <span className="text-zinc-500 dark:text-zinc-400">
+                iPhone: Share &rarr; Add to Home Screen unlocks iOS OS alerts.
+              </span>
+            ) : (
+              <span className="text-zinc-500 dark:text-zinc-400">
+                🔇 Sound muted — tap speaker icon above to unmute chime.
+              </span>
+            )}
+          </div>
+        )}
 
         {/* List */}
         <div className="max-h-[60dvh] sm:max-h-96 overflow-y-auto p-3 space-y-2">

@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { apiFetch, getStoredToken, setStoredToken } from '../utils/api';
 import { clearScopedCache } from '../utils/metaCache';
-import { playNotificationChime, pushDeviceNotification } from '../utils/notify';
+import { installAudioUnlock, isSoundEnabledLocally, playNotificationChime, pushDeviceNotification } from '../utils/notify';
 import { clearOfflineQueue, getOfflineQueue } from '../utils/offlineQueue';
 import { useTheme } from './ThemeContext';
 import { useToast } from './ToastContext';
@@ -83,6 +83,7 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     refreshUser();
+    installAudioUnlock();
   }, [refreshUser]);
 
   // Listen to PWA install prompt
@@ -140,7 +141,7 @@ export function AuthProvider({ children }) {
       const list = Array.isArray(e.detail) ? e.detail : [];
       if (!list.length) return;
       setUnreadNotifications((prev) => prev + list.length);
-      if (user?.notificationPrefs?.soundEnabled !== false) {
+      if (isSoundEnabledLocally()) {
         playNotificationChime();
       }
       list.forEach((n, idx) => {

@@ -13,6 +13,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
 import { apiFetch } from '../utils/api';
 import { getCachedData, setCachedData } from '../utils/metaCache';
+import { unlockNotificationAudio } from '../utils/notify';
 import { useDeviceType } from '../utils/device';
 import { formatDisplayMoney, formatRelativeDateLabel, getGreeting, toInputDate } from '../utils/format';
 import { parseQuickEntry } from '../utils/nlpParser';
@@ -79,6 +80,7 @@ export default function DashboardPage() {
     e.preventDefault();
     const raw = quickInput.trim();
     if (!raw || quickSaving) return;
+    unlockNotificationAudio();
     setQuickSaving(true);
     const prevInput = quickInput;
     const prevData = data;

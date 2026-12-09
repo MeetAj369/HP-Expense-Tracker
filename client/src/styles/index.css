@@ -175,6 +175,14 @@
   background: rgba(113, 113, 122, 0.45);
 }
 
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
 /* Safe area padding helpers for notched iOS / edge-to-edge Android PWAs */
 .pt-safe {
   padding-top: env(safe-area-inset-top, 0px);

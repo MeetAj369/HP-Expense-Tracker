@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Sun, Moon, Download, Upload, Shield, AlertTriangle,
   ChevronDown, Bell, CheckCircle2, RefreshCw, LogOut, Smartphone, Sparkles, Volume2
@@ -15,9 +15,11 @@ import {
   getBrowserNotificationPermission,
   isBrowserNotifsEnabledLocally,
   isSoundEnabledLocally,
+  playNotificationChime,
   requestBrowserNotificationPermission,
   setBrowserNotifsEnabledLocally,
   setSoundEnabledLocally,
+  unlockNotificationAudio,
 } from '../utils/notify';
 
 export default function SettingsPage() {
@@ -46,6 +48,12 @@ export default function SettingsPage() {
   const [browserPushEnabled, setBrowserPushEnabled] = useState(isBrowserNotifsEnabledLocally);
   const [testingNotif, setTestingNotif] = useState(false);
   const [showReliability, setShowReliability] = useState(false);
+
+  useEffect(() => {
+    const onSoundSync = (e) => setSoundEnabled(Boolean(e.detail));
+    window.addEventListener('hp-sound-pref-changed', onSoundSync);
+    return () => window.removeEventListener('hp-sound-pref-changed', onSoundSync);
+  }, []);
 
   // Password
   const [currentPassword, setCurrentPassword] = useState('');
@@ -126,9 +134,16 @@ export default function SettingsPage() {
   };
 
   const handleToggleSound = async () => {
+    unlockNotificationAudio();
     const next = !soundEnabled;
     setSoundEnabled(next);
     setSoundEnabledLocally(next);
+    if (next) {
+      playNotificationChime({ force: true });
+      toast.success('🔊 Alert chime enabled!');
+    } else {
+      toast.info('🔇 Alert chime muted');
+    }
     try {
       const res = await apiFetch('/api/users/profile', {
         method: 'PATCH',
@@ -157,11 +172,21 @@ export default function SettingsPage() {
   };
 
   const handleSendTestAlert = async () => {
+    unlockNotificationAudio();
     setTestingNotif(true);
     try {
+      let perm = browserPerm;
+      if (perm === 'default') {
+        perm = await requestBrowserNotificationPermission();
+        setBrowserPerm(perm);
+        if (perm === 'granted') setBrowserPushEnabled(true);
+      }
       const res = await apiFetch('/api/users/notifications/test', { method: 'POST' });
       if (res.data) {
         window.dispatchEvent(new CustomEvent('hp-notifications-arrived', { detail: [res.data] }));
+      }
+      if (perm === 'denied') {
+        toast.info('In-app alert sent! Allow notifications in browser lock settings for OS banners.');
       }
     } catch (err) {
       toast.error(err.message || 'Could not trigger test alert');
@@ -363,7 +388,7 @@ export default function SettingsPage() {
             </p>
           </div>
           <div className="flex items-center gap-2">
-            {browserPerm !== 'unsupported' && (
+            {browserPerm !== 'unsupported' ? (
               <button
                 type="button"
                 onClick={handleEnableBrowserAlerts}
@@ -383,7 +408,11 @@ export default function SettingsPage() {
                     ? 'Blocked in Browser'
                     : 'Enable Push Alerts'}
               </button>
-            )}
+            ) : isIos ? (
+              <span className="px-2.5 py-1 rounded-xl bg-zinc-100 dark:bg-zinc-900 text-zinc-500 dark:text-zinc-400 text-[11px] font-medium">
+                Add to Home Screen for iOS Push
+              </span>
+            ) : null}
             <button
               type="button"
               disabled={testingNotif}
