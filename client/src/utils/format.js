@@ -26,6 +26,14 @@ export function formatMoney(amount, currency = 'INR') {
   return `${num < 0 ? '-' : ''}${meta.symbol}${formatted}`;
 }
 
+export function formatDisplayMoney(amount, currency = 'INR', hidden = false) {
+  if (hidden) {
+    const meta = getCurrencyMeta(currency);
+    return `${meta.symbol}•••••`;
+  }
+  return formatMoney(amount, currency);
+}
+
 export function toInputDate(dateVal = new Date()) {
   const d = new Date(dateVal);
   const y = d.getFullYear();

@@ -11,6 +11,10 @@
     --hp-muted: #71717a;
     --hp-accent: #059669;
     --hp-accent-hover: #047857;
+    --hp-accent-soft: rgba(5, 150, 105, 0.12);
+    --hp-accent-ring: rgba(5, 150, 105, 0.35);
+    --hp-hero-from: #059669;
+    --hp-hero-to: #4338ca;
     --hp-indigo: #4c6fff;
   }
 
@@ -20,10 +24,68 @@
     --hp-surface-subtle: #18181f;
     --hp-border: #27272a;
     --hp-text: #f4f4f5;
-    --hp-muted: #a1a1aa;
+    --hp-muted: #a1aaab;
     --hp-accent: #10b981;
     --hp-accent-hover: #059669;
+    --hp-accent-soft: rgba(16, 185, 129, 0.14);
+    --hp-accent-ring: rgba(16, 185, 129, 0.36);
+    --hp-hero-from: #059669;
+    --hp-hero-to: #4338ca;
     --hp-indigo: #6366f1;
+  }
+
+  [data-accent='sky'] {
+    --hp-accent: #0284c7;
+    --hp-accent-hover: #0369a1;
+    --hp-accent-soft: rgba(2, 132, 199, 0.13);
+    --hp-accent-ring: rgba(2, 132, 199, 0.35);
+    --hp-hero-from: #0284c7;
+    --hp-hero-to: #059669;
+  }
+
+  .dark[data-accent='sky'] {
+    --hp-accent: #38bdf8;
+    --hp-accent-hover: #0ea5e9;
+    --hp-accent-soft: rgba(56, 189, 248, 0.14);
+    --hp-accent-ring: rgba(56, 189, 248, 0.36);
+    --hp-hero-from: #0369a1;
+    --hp-hero-to: #047857;
+  }
+
+  [data-accent='indigo'] {
+    --hp-accent: #4f46e5;
+    --hp-accent-hover: #4338ca;
+    --hp-accent-soft: rgba(79, 70, 229, 0.13);
+    --hp-accent-ring: rgba(79, 70, 229, 0.35);
+    --hp-hero-from: #4f46e5;
+    --hp-hero-to: #0284c7;
+  }
+
+  .dark[data-accent='indigo'] {
+    --hp-accent: #818cf8;
+    --hp-accent-hover: #6366f1;
+    --hp-accent-soft: rgba(129, 140, 248, 0.15);
+    --hp-accent-ring: rgba(129, 140, 248, 0.36);
+    --hp-hero-from: #4338ca;
+    --hp-hero-to: #0369a1;
+  }
+
+  [data-accent='amber'] {
+    --hp-accent: #d97706;
+    --hp-accent-hover: #b45309;
+    --hp-accent-soft: rgba(217, 119, 6, 0.13);
+    --hp-accent-ring: rgba(217, 119, 6, 0.35);
+    --hp-hero-from: #d97706;
+    --hp-hero-to: #be123c;
+  }
+
+  .dark[data-accent='amber'] {
+    --hp-accent: #f59e0b;
+    --hp-accent-hover: #d97706;
+    --hp-accent-soft: rgba(245, 158, 11, 0.15);
+    --hp-accent-ring: rgba(245, 158, 11, 0.36);
+    --hp-hero-from: #b45309;
+    --hp-hero-to: #9f1239;
   }
 
   html {
@@ -127,6 +189,80 @@
 
 .pb-dock-safe {
   padding-bottom: calc(max(0.5rem, env(safe-area-inset-bottom, 0.5rem)) + 4.75rem);
+}
+
+/* Fintech depth, accent theme & micro-interaction utilities */
+.hp-accent-btn {
+  background-color: var(--hp-accent);
+  color: #ffffff;
+  box-shadow: 0 8px 20px -6px var(--hp-accent-ring);
+}
+.dark[data-accent='sky'] .hp-accent-btn,
+.dark[data-accent='indigo'] .hp-accent-btn,
+.dark[data-accent='amber'] .hp-accent-btn {
+  color: #09090b;
+}
+.hp-accent-btn:hover {
+  background-color: var(--hp-accent-hover);
+}
+
+.hp-accent-text {
+  color: var(--hp-accent);
+}
+
+.hp-accent-soft {
+  background-color: var(--hp-accent-soft);
+  color: var(--hp-accent);
+}
+
+.hp-accent-border {
+  border-color: var(--hp-accent);
+}
+
+.hp-wealth-card {
+  background: linear-gradient(135deg, var(--hp-hero-from), var(--hp-hero-to));
+  box-shadow: 0 12px 28px -10px var(--hp-accent-ring);
+}
+
+.hp-hero-surface {
+  background-image: radial-gradient(circle at 96% 4%, var(--hp-accent-soft), transparent 52%);
+}
+
+@keyframes hpFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.hp-animate-in {
+  animation: hpFadeUp 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes hpSheetUp {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.hp-sheet-in {
+  animation: hpSheetUp 210ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hp-animate-in,
+  .hp-sheet-in {
+    animation: none !important;
+  }
 }
 
 /* Print Stylesheet for Bank-Grade Financial Reports */

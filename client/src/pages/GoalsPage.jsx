@@ -1,14 +1,16 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Plus, Trash2, Target, CheckCircle2 } from 'lucide-react';
+import { Plus, Trash2, Target, CheckCircle2, Sparkles } from 'lucide-react';
 import DynamicIcon from '../components/DynamicIcon';
 import ConfirmModal from '../components/ConfirmModal';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
 import { apiFetch } from '../utils/api';
-import { formatMoney } from '../utils/format';
+import { formatDisplayMoney } from '../utils/format';
 
 export default function GoalsPage() {
   const { user } = useAuth();
+  const { privacyMode } = useTheme();
   const toast = useToast();
   const currency = user?.currency || 'INR';
 
@@ -118,13 +120,13 @@ export default function GoalsPage() {
         <div>
           <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight">Savings Goals</h1>
           <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400">
-            Fund milestones intentionally — {formatMoney(totalSaved, currency)} saved toward {formatMoney(totalTarget, currency)}.
+            Fund milestones intentionally — {formatDisplayMoney(totalSaved, currency, privacyMode)} saved toward {formatDisplayMoney(totalTarget, currency, privacyMode)}.
           </p>
         </div>
         <button
           type="button"
           onClick={() => setShowAdd((v) => !v)}
-          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition"
+          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl hp-accent-btn text-xs font-semibold transition"
         >
           <Plus className="w-4 h-4" />
           New Goal
@@ -222,31 +224,35 @@ export default function GoalsPage() {
                         </div>
                       </div>
                     </div>
-                    {done && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-                        <CheckCircle2 className="w-3 h-3" /> Done
+                    {done ? (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                        <CheckCircle2 className="w-3 h-3" /> Achieved!
                       </span>
-                    )}
+                    ) : pct >= 50 ? (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/15 text-amber-600 dark:text-amber-300">
+                        <Sparkles className="w-3 h-3" /> {pct}% Milestone
+                      </span>
+                    ) : null}
                   </div>
 
                   <div className="flex items-end justify-between mb-2">
                     <div>
                       <div className="text-[11px] text-zinc-400">Saved</div>
                       <div className="font-display font-bold text-xl tabular-nums" style={{ color: g.color || '#059669' }}>
-                        {formatMoney(g.currentAmount, currency)}
+                        {formatDisplayMoney(g.currentAmount, currency, privacyMode)}
                       </div>
                     </div>
                     <div className="text-right">
                       <div className="text-[11px] text-zinc-400">Target</div>
-                      <div className="font-semibold text-sm tabular-nums">{formatMoney(g.targetAmount, currency)}</div>
+                      <div className="font-semibold text-sm tabular-nums">{formatDisplayMoney(g.targetAmount, currency, privacyMode)}</div>
                     </div>
                   </div>
 
                   <div className="h-2.5 rounded-full bg-zinc-100 dark:bg-zinc-800 overflow-hidden mb-1.5">
-                    <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, backgroundColor: g.color || '#059669' }} />
+                    <div className="h-full rounded-full transition-all duration-500" style={{ width: `${pct}%`, backgroundColor: g.color || '#059669' }} />
                   </div>
                   <div className="flex justify-between text-xs text-zinc-500">
-                    <span>{done ? 'Goal reached!' : `${formatMoney(g.targetAmount - g.currentAmount, currency)} to go`}</span>
+                    <span>{done ? 'Milestone completed!' : `${formatDisplayMoney(g.targetAmount - g.currentAmount, currency, privacyMode)} to go`}</span>
                     <span className="font-bold" style={{ color: g.color || '#059669' }}>{pct}%</span>
                   </div>
                 </div>
@@ -258,7 +264,7 @@ export default function GoalsPage() {
                       setDepositTarget(g);
                       setDepositAmt('2000');
                     }}
-                    className="flex-1 py-2 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-xs font-semibold transition"
+                    className="flex-1 py-2 rounded-xl hp-accent-soft hover:opacity-90 text-xs font-semibold transition"
                   >
                     + Add Savings
                   </button>
@@ -276,14 +282,31 @@ export default function GoalsPage() {
         </div>
       )}
 
-      {/* Deposit Modal */}
+      {/* Deposit Bottom Sheet Modal */}
       {depositTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-black/50 backdrop-blur-xs"
+          onClick={() => setDepositTarget(null)}
+        >
           <form
             onSubmit={handleContribute}
-            className="w-full max-w-sm rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 p-5 space-y-4 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full sm:max-w-sm rounded-t-3xl sm:rounded-3xl bg-white dark:bg-[#121217] border-t sm:border border-zinc-200 dark:border-zinc-800 p-5 pb-safe space-y-4 shadow-2xl hp-sheet-in"
           >
+            <div className="w-10 h-1 rounded-full bg-zinc-300 dark:bg-zinc-700 mx-auto sm:hidden" />
             <h3 className="font-display font-bold text-base">Add Savings to {depositTarget.name}</h3>
+            <div className="flex gap-2">
+              {['500', '1000', '2000', '5000'].map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => setDepositAmt(preset)}
+                  className="flex-1 py-1.5 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-xs font-semibold hover:bg-zinc-200 dark:hover:bg-zinc-700 transition tabular-nums"
+                >
+                  +{preset}
+                </button>
+              ))}
+            </div>
             <input
               type="number"
               required
@@ -298,7 +321,7 @@ export default function GoalsPage() {
               <button type="button" onClick={() => setDepositTarget(null)} className="px-4 py-2 rounded-xl text-xs font-semibold border border-zinc-200 dark:border-zinc-700">
                 Cancel
               </button>
-              <button type="submit" disabled={saving} className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold">
+              <button type="submit" disabled={saving} className="px-5 py-2 rounded-xl hp-accent-btn text-xs font-semibold">
                 {saving ? 'Adding...' : 'Deposit'}
               </button>
             </div>

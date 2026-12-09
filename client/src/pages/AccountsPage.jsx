@@ -1,12 +1,13 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Trash2, ArrowLeftRight, Wallet } from 'lucide-react';
+import { Plus, Trash2, ArrowLeftRight, Wallet, Pencil, X } from 'lucide-react';
 import DynamicIcon from '../components/DynamicIcon';
 import ConfirmModal from '../components/ConfirmModal';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
 import { apiFetch } from '../utils/api';
-import { formatMoney } from '../utils/format';
+import { formatDisplayMoney } from '../utils/format';
 
 const TYPE_META = {
   bank: { label: 'Bank Account', icon: 'landmark', color: '#4c6fff' },
@@ -19,6 +20,7 @@ const TYPE_META = {
 
 export default function AccountsPage() {
   const { user } = useAuth();
+  const { privacyMode } = useTheme();
   const toast = useToast();
   const currency = user?.currency || 'INR';
 
@@ -34,6 +36,11 @@ export default function AccountsPage() {
   const [color, setColor] = useState('#059669');
   const [saving, setSaving] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [editTarget, setEditTarget] = useState(null);
+  const [editName, setEditName] = useState('');
+  const [editBalance, setEditBalance] = useState('');
+  const [editCreditLimit, setEditCreditLimit] = useState('');
+  const [editColor, setEditColor] = useState('#059669');
 
   const loadAccounts = useCallback(async () => {
     setLoading(true);
@@ -81,6 +88,39 @@ export default function AccountsPage() {
     }
   };
 
+  const openEditModal = (acc) => {
+    setEditTarget(acc);
+    setEditName(acc.name || '');
+    setEditBalance(String(acc.currentBalance ?? 0));
+    setEditCreditLimit(String(acc.creditLimit ?? 0));
+    setEditColor(acc.color || TYPE_META[acc.type]?.color || '#059669');
+  };
+
+  const handleUpdate = async (e) => {
+    e.preventDefault();
+    if (!editTarget || !editName.trim()) return toast.error('Account name is required.');
+    setSaving(true);
+    try {
+      await apiFetch(`/api/accounts/${editTarget._id}`, {
+        method: 'PUT',
+        body: {
+          name: editName.trim(),
+          currentBalance: Number(editBalance) || 0,
+          creditLimit: editTarget.type === 'credit' ? Number(editCreditLimit) || 0 : 0,
+          color: editColor,
+        },
+      });
+      toast.success('Wallet updated');
+      setEditTarget(null);
+      window.dispatchEvent(new Event('hp-data-updated'));
+      loadAccounts();
+    } catch (err) {
+      toast.error(err.message || 'Update failed');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const handleDelete = async () => {
     if (!deleteTarget) return;
     setSaving(true);
@@ -107,8 +147,8 @@ export default function AccountsPage() {
         </div>
         <div className="flex items-center gap-2">
           <Link
-            to="/add"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs font-semibold"
+            to="/add?type=transfer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs font-semibold hover:bg-zinc-50 dark:hover:bg-zinc-800 transition"
           >
             <ArrowLeftRight className="w-3.5 h-3.5 text-indigo-500" />
             Transfer
@@ -116,7 +156,7 @@ export default function AccountsPage() {
           <button
             type="button"
             onClick={() => setShowAdd((v) => !v)}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl hp-accent-btn text-xs font-semibold transition"
           >
             <Plus className="w-4 h-4" />
             New Account
@@ -125,15 +165,15 @@ export default function AccountsPage() {
       </div>
 
       {/* Net Liquid Balance Banner */}
-      <div className="rounded-3xl bg-gradient-to-br from-zinc-900 to-zinc-800 dark:from-[#121217] dark:to-zinc-900 text-white border border-zinc-800 p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="hp-wealth-card rounded-3xl text-white p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 hp-animate-in">
         <div>
-          <div className="text-xs font-semibold uppercase tracking-wider text-zinc-400">Combined Net Balance</div>
+          <div className="text-xs font-semibold uppercase tracking-wider text-white/80">Combined Net Balance</div>
           <div className="font-display font-extrabold text-3xl sm:text-4xl tabular-nums mt-1">
-            {formatMoney(totalBalance, currency)}
+            {formatDisplayMoney(totalBalance, currency, privacyMode)}
           </div>
         </div>
-        <div className="text-xs text-zinc-300">
-          Transfers between your accounts are automatically excluded from income &amp; expense KPIs.
+        <div className="text-xs text-white/85 max-w-xs leading-relaxed">
+          Transfers between your accounts are automatically excluded from income &amp; expense totals.
         </div>
       </div>
 
@@ -217,69 +257,182 @@ export default function AccountsPage() {
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {accounts.map((acc) => {
             const meta = TYPE_META[acc.type] || TYPE_META.other;
+            const accentHex = acc.color || meta.color;
             const usedCredit = acc.type === 'credit' ? Math.max(0, -Number(acc.currentBalance)) : 0;
             const utilPct = acc.creditLimit > 0 ? Math.min(100, Math.round((usedCredit / acc.creditLimit) * 100)) : 0;
             return (
               <div
                 key={acc._id}
-                className="rounded-3xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800 p-5 flex flex-col justify-between"
+                className="group relative overflow-hidden rounded-3xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800 p-5 flex flex-col justify-between shadow-xs hover:shadow-md transition hp-animate-in"
+                style={{
+                  backgroundImage: `radial-gradient(circle at 95% 8%, ${accentHex}1f, transparent 58%)`,
+                }}
               >
+                <div className="h-1.5 w-full rounded-full mb-4" style={{ background: `linear-gradient(90deg, ${accentHex}, ${accentHex}66)` }} />
+
                 <div>
                   <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
                       <div
-                        className="w-11 h-11 rounded-2xl flex items-center justify-center text-white"
-                        style={{ backgroundColor: acc.color || meta.color }}
+                        className="w-11 h-11 rounded-2xl flex items-center justify-center text-white shrink-0 shadow-xs"
+                        style={{ backgroundColor: accentHex }}
                       >
                         <DynamicIcon name={acc.icon || meta.icon} className="w-5 h-5" />
                       </div>
-                      <div>
-                        <div className="font-bold text-sm">{acc.name}</div>
-                        <div className="text-[11px] text-zinc-400">{meta.label}</div>
+                      <div className="min-w-0">
+                        <div className="font-bold text-sm truncate">{acc.name}</div>
+                        <div className="text-[11px] text-zinc-400 flex items-center gap-1.5">
+                          <span>{meta.label}</span>
+                          <span>&bull;</span>
+                          <span>{acc.txCount || 0} tx</span>
+                        </div>
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => setDeleteTarget(acc)}
-                      className="p-1.5 rounded-lg text-zinc-400 hover:text-rose-500"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        aria-label={`Edit ${acc.name}`}
+                        onClick={() => openEditModal(acc)}
+                        className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition"
+                      >
+                        <Pencil className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Delete ${acc.name}`}
+                        onClick={() => setDeleteTarget(acc)}
+                        className="p-1.5 rounded-lg text-zinc-400 hover:text-rose-500 hover:bg-rose-500/10 transition"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
                   </div>
 
-                  <div className="mt-5">
-                    <div className="text-[11px] text-zinc-500">Current Balance</div>
-                    <div
-                      className={`font-display font-extrabold text-2xl tabular-nums mt-0.5 ${
-                        acc.currentBalance < 0 ? 'text-rose-600 dark:text-rose-400' : ''
-                      }`}
-                    >
-                      {formatMoney(acc.currentBalance, currency)}
+                  <div className="mt-5 flex items-end justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="text-[11px] text-zinc-500">Current Balance</div>
+                      <div
+                        className={`font-display font-extrabold text-2xl tabular-nums mt-0.5 truncate ${
+                          acc.currentBalance < 0 ? 'text-rose-600 dark:text-rose-400' : ''
+                        }`}
+                      >
+                        {formatDisplayMoney(acc.currentBalance, currency, privacyMode)}
+                      </div>
                     </div>
+                    {(acc.type === 'bank' || acc.type === 'credit' || acc.type === 'debit') && (
+                      <div className="w-8 h-6 rounded-md border border-zinc-300/70 dark:border-zinc-700/80 bg-zinc-100/70 dark:bg-zinc-800/60 shrink-0" aria-hidden="true" />
+                    )}
                   </div>
 
                   {acc.type === 'credit' && acc.creditLimit > 0 && (
                     <div className="mt-3">
                       <div className="flex justify-between text-[11px] text-zinc-500 mb-1">
                         <span>Credit Utilization ({utilPct}%)</span>
-                        <span>Limit {formatMoney(acc.creditLimit, currency)}</span>
+                        <span>Limit {formatDisplayMoney(acc.creditLimit, currency, privacyMode)}</span>
                       </div>
                       <div className="h-1.5 rounded-full bg-zinc-100 dark:bg-zinc-800 overflow-hidden">
-                        <div className="h-full bg-indigo-500 rounded-full" style={{ width: `${utilPct}%` }} />
+                        <div className="h-full bg-indigo-500 rounded-full transition-all duration-300" style={{ width: `${utilPct}%` }} />
                       </div>
                     </div>
                   )}
                 </div>
 
-                <div className="mt-4 pt-3 border-t border-zinc-100 dark:border-zinc-800 flex items-center justify-between text-xs text-zinc-500">
-                  <span>{acc.txCount || 0} transaction(s)</span>
-                  <Link to={`/history`} className="font-semibold text-emerald-600 dark:text-emerald-400 hover:underline">
-                    View ledger &rarr;
-                  </Link>
+                <div className="mt-4 pt-3 border-t border-zinc-100 dark:border-zinc-800/80 flex items-center justify-between gap-2 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => openEditModal(acc)}
+                    className="font-semibold text-zinc-600 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white transition"
+                  >
+                    Adjust balance
+                  </button>
+                  <div className="flex items-center gap-3">
+                    <Link
+                      to={`/add?type=transfer&from=${acc._id}`}
+                      className="font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
+                    >
+                      Transfer
+                    </Link>
+                    <Link to="/history" className="font-semibold hp-accent-text hover:underline">
+                      Ledger &rarr;
+                    </Link>
+                  </div>
                 </div>
               </div>
             );
           })}
+        </div>
+      )}
+
+      {/* Adjust Balance / Edit Wallet Bottom Sheet Modal */}
+      {editTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-black/50 backdrop-blur-xs"
+          onClick={() => setEditTarget(null)}
+        >
+          <form
+            onSubmit={handleUpdate}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl bg-white dark:bg-[#121217] border-t sm:border border-zinc-200 dark:border-zinc-800 p-5 pb-safe space-y-4 shadow-2xl hp-sheet-in"
+          >
+            <div className="w-10 h-1 rounded-full bg-zinc-300 dark:bg-zinc-700 mx-auto sm:hidden" />
+            <div className="flex items-center justify-between">
+              <h3 className="font-display font-bold text-base">Edit Wallet</h3>
+              <button type="button" onClick={() => setEditTarget(null)} className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-600">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-zinc-500 mb-1">Wallet Name</label>
+              <input
+                required
+                value={editName}
+                onChange={(e) => setEditName(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-zinc-500 mb-1">Current Balance</label>
+              <input
+                type="number"
+                step="0.01"
+                required
+                value={editBalance}
+                onChange={(e) => setEditBalance(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-base font-bold tabular-nums"
+              />
+            </div>
+            {editTarget.type === 'credit' && (
+              <div>
+                <label className="block text-xs font-semibold text-zinc-500 mb-1">Credit Limit</label>
+                <input
+                  type="number"
+                  step="1"
+                  value={editCreditLimit}
+                  onChange={(e) => setEditCreditLimit(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-sm tabular-nums"
+                />
+              </div>
+            )}
+            <div className="flex items-center gap-2">
+              {['#059669', '#4c6fff', '#f59e0b', '#8b5cf6', '#ef4444'].map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => setEditColor(c)}
+                  className={`w-7 h-7 rounded-full border-2 ${editColor === c ? 'border-zinc-900 dark:border-white scale-110' : 'border-transparent'}`}
+                  style={{ backgroundColor: c }}
+                />
+              ))}
+            </div>
+            <div className="flex justify-end gap-2 pt-1">
+              <button type="button" onClick={() => setEditTarget(null)} className="px-4 py-2.5 rounded-xl text-xs font-semibold border border-zinc-200 dark:border-zinc-700">
+                Cancel
+              </button>
+              <button type="submit" disabled={saving} className="px-5 py-2.5 rounded-xl hp-accent-btn text-xs font-semibold">
+                {saving ? 'Saving...' : 'Save Changes'}
+              </button>
+            </div>
+          </form>
         </div>
       )}
 

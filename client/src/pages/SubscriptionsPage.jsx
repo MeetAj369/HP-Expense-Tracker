@@ -3,12 +3,14 @@ import { Link } from 'react-router-dom';
 import { Plus, Tv, CheckCircle2, Pause, Play, Calendar } from 'lucide-react';
 import DynamicIcon from '../components/DynamicIcon';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
 import { apiFetch } from '../utils/api';
-import { formatMoney } from '../utils/format';
+import { formatDisplayMoney } from '../utils/format';
 
 export default function SubscriptionsPage() {
   const { user } = useAuth();
+  const { privacyMode } = useTheme();
   const toast = useToast();
   const currency = user?.currency || 'INR';
 
@@ -57,7 +59,7 @@ export default function SubscriptionsPage() {
         </div>
         <Link
           to="/fixed/edit?kind=subscription"
-          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs transition"
+          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl hp-accent-btn text-xs font-semibold transition"
         >
           <Plus className="w-4 h-4" />
           Add Subscription
@@ -68,11 +70,11 @@ export default function SubscriptionsPage() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
         <div className="min-w-0 p-3.5 sm:p-4 rounded-2xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800">
           <div className="text-xs text-zinc-500 truncate">Monthly Spend</div>
-          <div className="font-display font-bold text-lg sm:text-2xl tabular-nums mt-1 truncate">{formatMoney(summary.activeSubsMonthly, currency)}</div>
+          <div className="font-display font-bold text-lg sm:text-2xl tabular-nums mt-1 truncate">{formatDisplayMoney(summary.activeSubsMonthly, currency, privacyMode)}</div>
         </div>
         <div className="min-w-0 p-3.5 sm:p-4 rounded-2xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800">
           <div className="text-xs text-zinc-500 truncate">Yearly Reality Check</div>
-          <div className="font-display font-bold text-lg sm:text-2xl text-rose-600 dark:text-rose-400 tabular-nums mt-1 truncate">{formatMoney(yearlyTotal, currency)}</div>
+          <div className="font-display font-bold text-lg sm:text-2xl text-rose-600 dark:text-rose-400 tabular-nums mt-1 truncate">{formatDisplayMoney(yearlyTotal, currency, privacyMode)}</div>
         </div>
         <div className="min-w-0 p-3.5 sm:p-4 rounded-2xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800">
           <div className="text-xs text-zinc-500 truncate">Active Plans</div>
@@ -133,10 +135,10 @@ export default function SubscriptionsPage() {
                   <div className="flex items-end justify-between my-3">
                     <div>
                       <div className="font-display font-extrabold text-2xl tabular-nums">
-                        {formatMoney(s.amount, currency)}
+                        {formatDisplayMoney(s.amount, currency, privacyMode)}
                       </div>
                       <div className="text-[11px] text-zinc-400">
-                        ≈ {formatMoney(s.monthlyEquivalent, currency)}/mo
+                        ≈ {formatDisplayMoney(s.monthlyEquivalent, currency, privacyMode)}/mo
                       </div>
                     </div>
                     <div className="text-right text-xs text-zinc-500">

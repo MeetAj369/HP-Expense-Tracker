@@ -6,12 +6,14 @@ import {
 import DynamicIcon from '../components/DynamicIcon';
 import ConfirmModal from '../components/ConfirmModal';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
 import { apiFetch, downloadExportFile } from '../utils/api';
-import { formatDayHeading, formatMoney } from '../utils/format';
+import { formatDayHeading, formatDisplayMoney } from '../utils/format';
 
 export default function HistoryPage() {
   const { user } = useAuth();
+  const { privacyMode } = useTheme();
   const toast = useToast();
   const currency = user?.currency || 'INR';
 
@@ -201,6 +203,49 @@ export default function HistoryPage() {
         </button>
       </div>
 
+      {/* 1-Tap Quick Filter Pills */}
+      <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+        {[
+          { id: 'all', label: 'All' },
+          { id: 'expense', label: 'Expenses' },
+          { id: 'income', label: 'Income' },
+          { id: 'transfer', label: 'Transfers' },
+          { id: 'splits', label: 'Splits Due' },
+        ].map((pill) => {
+          const active =
+            pill.id === 'splits'
+              ? hasSplits
+              : pill.id === 'all'
+                ? !type && !hasSplits
+                : type === pill.id && !hasSplits;
+          return (
+            <button
+              key={pill.id}
+              type="button"
+              onClick={() => {
+                if (pill.id === 'splits') {
+                  setHasSplits((v) => !v);
+                  setType('');
+                } else if (pill.id === 'all') {
+                  setType('');
+                  setHasSplits(false);
+                } else {
+                  setHasSplits(false);
+                  setType(pill.id);
+                }
+              }}
+              className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap border transition shrink-0 ${
+                active
+                  ? 'hp-accent-btn border-transparent'
+                  : 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#121217] text-zinc-600 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-900'
+              }`}
+            >
+              {pill.label}
+            </button>
+          );
+        })}
+      </div>
+
       {/* Expandable Inline Filters */}
       {showFilters && (
         <div className="p-4 rounded-3xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800 grid grid-cols-1 min-[420px]:grid-cols-2 sm:grid-cols-3 gap-3">
@@ -306,9 +351,9 @@ export default function HistoryPage() {
           <strong className="text-zinc-900 dark:text-zinc-100">{total}</strong> transaction{total === 1 ? '' : 's'}
         </span>
         <div className="flex items-center gap-3 tabular-nums">
-          <span>Outflow: <strong className="text-zinc-900 dark:text-zinc-100">{formatMoney(summary.totalExpense, currency)}</strong></span>
+          <span>Outflow: <strong className="text-zinc-900 dark:text-zinc-100">{formatDisplayMoney(summary.totalExpense, currency, privacyMode)}</strong></span>
           {summary.totalIncome > 0 && (
-            <span>Inflow: <strong className="text-emerald-600 dark:text-emerald-400">+{formatMoney(summary.totalIncome, currency)}</strong></span>
+            <span>Inflow: <strong className="text-emerald-600 dark:text-emerald-400">+{formatDisplayMoney(summary.totalIncome, currency, privacyMode)}</strong></span>
           )}
         </div>
       </div>
@@ -330,7 +375,9 @@ export default function HistoryPage() {
               <div className="flex items-center justify-between px-1">
                 <h2 className="text-xs font-bold text-zinc-700 dark:text-zinc-300">{group.heading}</h2>
                 <span className="text-xs font-semibold text-zinc-500 tabular-nums">
-                  {group.dayExpense > 0 ? formatMoney(group.dayExpense, currency) : `+${formatMoney(group.dayIncome, currency)}`}
+                  {group.dayExpense > 0
+                    ? formatDisplayMoney(group.dayExpense, currency, privacyMode)
+                    : `+${formatDisplayMoney(group.dayIncome, currency, privacyMode)}`}
                 </span>
               </div>
 
@@ -380,7 +427,7 @@ export default function HistoryPage() {
                             }`}
                           >
                             {tx.type === 'income' ? '+' : tx.type === 'expense' ? '-' : ''}
-                            {formatMoney(tx.amount, currency)}
+                            {formatDisplayMoney(tx.amount, currency, privacyMode)}
                           </span>
                           <button
                             type="button"
@@ -409,7 +456,7 @@ export default function HistoryPage() {
                               title="Click to toggle settled status"
                             >
                               {s.isPaid && <CheckCircle2 className="w-3 h-3" />}
-                              <span>{s.personName}: {formatMoney(s.amount, currency)}</span>
+                              <span>{s.personName}: {formatDisplayMoney(s.amount, currency, privacyMode)}</span>
                             </button>
                           ))}
                         </div>
@@ -426,7 +473,7 @@ export default function HistoryPage() {
       <ConfirmModal
         open={Boolean(deleteTarget)}
         title="Delete transaction?"
-        message={`Delete "${deleteTarget?.title}" (${formatMoney(deleteTarget?.amount || 0, currency)})? Account balance will update automatically.`}
+        message={`Delete "${deleteTarget?.title}" (${formatDisplayMoney(deleteTarget?.amount || 0, currency, privacyMode)})? Account balance will update automatically.`}
         confirmLabel="Delete"
         loading={deleting}
         onConfirm={confirmDelete}

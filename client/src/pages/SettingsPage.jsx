@@ -5,7 +5,7 @@ import {
 } from 'lucide-react';
 import ConfirmModal from '../components/ConfirmModal';
 import { useAuth } from '../context/AuthContext';
-import { useTheme } from '../context/ThemeContext';
+import { ACCENT_PALETTES, useTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
 import { apiFetch, downloadExportFile } from '../utils/api';
 import { CURRENCY_OPTIONS } from '../utils/format';
@@ -13,7 +13,7 @@ import { getSystemIcon, isIosDevice, isStandalonePwa, useDeviceType } from '../u
 
 export default function SettingsPage() {
   const { user, setUser, canInstallPwa, promptPwaInstall, pendingOfflineCount, syncOfflineQueue, logout } = useAuth();
-  const { themePreference, setThemePreference } = useTheme();
+  const { themePreference, setThemePreference, accentPalette, setAccentPalette } = useTheme();
   const deviceType = useDeviceType();
   const SystemIcon = getSystemIcon(deviceType);
   const inStandalone = isStandalonePwa();
@@ -192,6 +192,30 @@ export default function SettingsPage() {
               </button>
             );
           })}
+        </div>
+
+        <div className="pt-2">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 mb-2">Accent Color</div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {ACCENT_PALETTES.map((p) => {
+              const active = accentPalette === p.id;
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => setAccentPalette(p.id)}
+                  className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-xs font-semibold transition ${
+                    active
+                      ? 'hp-accent-border hp-accent-soft'
+                      : 'border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-900'
+                  }`}
+                >
+                  <span className="w-3.5 h-3.5 rounded-full shrink-0 ring-2 ring-white/40 dark:ring-black/30" style={{ backgroundColor: p.swatch }} />
+                  <span className="truncate">{p.label}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       </section>
 

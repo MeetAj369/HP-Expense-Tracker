@@ -3,12 +3,14 @@ import { Link } from 'react-router-dom';
 import { Plus, CheckCircle2, Repeat } from 'lucide-react';
 import DynamicIcon from '../components/DynamicIcon';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
 import { apiFetch } from '../utils/api';
-import { formatMoney, formatRelativeDateLabel } from '../utils/format';
+import { formatDisplayMoney, formatRelativeDateLabel } from '../utils/format';
 
 export default function FixedPage() {
   const { user } = useAuth();
+  const { privacyMode } = useTheme();
   const toast = useToast();
   const currency = user?.currency || 'INR';
 
@@ -62,10 +64,10 @@ export default function FixedPage() {
       </div>
 
       {/* Estimated Monthly Commitment Card */}
-      <div className="rounded-3xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800 p-5 shadow-xs">
+      <div className="rounded-3xl bg-white dark:bg-[#121217] hp-hero-surface border border-zinc-200 dark:border-zinc-800 p-5 shadow-xs">
         <div className="text-xs font-medium text-zinc-500 dark:text-zinc-400">Estimated monthly commitment</div>
         <div className="font-display text-3xl font-extrabold tabular-nums mt-1">
-          {formatMoney(summary.estimatedMonthlyCommitment, currency)}
+          {formatDisplayMoney(summary.estimatedMonthlyCommitment, currency, privacyMode)}
         </div>
         <div className="text-xs text-zinc-500 dark:text-zinc-400 mt-1.5">
           {summary.activeExpensesCount} active &middot; weekly, quarterly and yearly items are averaged per month
@@ -74,7 +76,7 @@ export default function FixedPage() {
 
       <Link
         to="/fixed/edit"
-        className="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-sm shadow-emerald-600/20 transition"
+        className="w-full py-3.5 rounded-2xl hp-accent-btn font-semibold text-sm flex items-center justify-center gap-2 transition"
       >
         <Plus className="w-5 h-5" />
         Add fixed expense
@@ -107,7 +109,7 @@ export default function FixedPage() {
                 <div className="flex items-center gap-3 shrink-0">
                   <span className="text-sm font-bold tabular-nums">
                     {item.type === 'income' ? '+' : ''}
-                    {formatMoney(item.amount, currency)}
+                    {formatDisplayMoney(item.amount, currency, privacyMode)}
                   </span>
                   {item.isRecordedThisCycle ? (
                     <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-semibold">
@@ -178,7 +180,7 @@ export default function FixedPage() {
                   <div className="flex items-center gap-3 shrink-0">
                     <span className={`text-sm font-bold tabular-nums ${item.type === 'income' ? 'text-emerald-600 dark:text-emerald-400' : ''}`}>
                       {item.type === 'income' ? '+' : ''}
-                      {formatMoney(item.amount, currency)}
+                      {formatDisplayMoney(item.amount, currency, privacyMode)}
                     </span>
                     <button
                       type="button"

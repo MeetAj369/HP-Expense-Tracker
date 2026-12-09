@@ -4,7 +4,7 @@ import {
   LayoutDashboard, History, Plus, Repeat, BarChart3, Wallet,
   PieChart, Target, FileText, Tag, CreditCard, Settings,
   Bell, Search, Sun, Moon, LogOut, Menu, X,
-  WifiOff, RefreshCw, Download, ChevronLeft, ChevronRight, Tv, Sparkles
+  WifiOff, RefreshCw, Download, ChevronLeft, ChevronRight, Tv, Sparkles, Eye, EyeOff
 } from 'lucide-react';
 import BrandLogo from './BrandLogo';
 import CommandPalette from './CommandPalette';
@@ -44,7 +44,7 @@ export default function AppShell({ children }) {
     canInstallPwa,
     promptPwaInstall,
   } = useAuth();
-  const { themePreference, setThemePreference } = useTheme();
+  const { themePreference, setThemePreference, privacyMode, togglePrivacyMode } = useTheme();
   const deviceType = useDeviceType();
   const SystemIcon = getSystemIcon(deviceType);
   const location = useLocation();
@@ -137,7 +137,7 @@ export default function AppShell({ children }) {
         <div className="p-3">
           <Link
             to="/add"
-            className={`w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm shadow-sm shadow-emerald-600/20 transition ${
+            className={`w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl hp-accent-btn font-semibold text-sm transition ${
               collapsed ? 'px-0' : 'px-4'
             }`}
           >
@@ -281,10 +281,25 @@ export default function AppShell({ children }) {
               <button
                 type="button"
                 onClick={() => setCmdOpen(true)}
-                className="sm:hidden p-2 rounded-xl text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                className="sm:hidden p-1.5 rounded-xl text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"
                 aria-label="Quick command"
               >
                 <Search className="w-4 h-4" />
+              </button>
+
+              {/* Privacy Hide/Show Balances Toggle */}
+              <button
+                type="button"
+                onClick={togglePrivacyMode}
+                title={privacyMode ? 'Show amounts' : 'Hide amounts'}
+                aria-label={privacyMode ? 'Show amounts' : 'Hide amounts'}
+                className={`p-1.5 sm:p-2 rounded-xl transition ${
+                  privacyMode
+                    ? 'hp-accent-soft'
+                    : 'text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                }`}
+              >
+                {privacyMode ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
 
               {/* System / Light / Dark Theme Cycler */}
@@ -292,9 +307,9 @@ export default function AppShell({ children }) {
                 type="button"
                 onClick={cycleTheme}
                 title={`Theme: ${themePreference} (tap to cycle System / Light / Dark)`}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-zinc-200 dark:border-zinc-800 text-xs font-medium text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition"
+                className="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-xl border border-zinc-200 dark:border-zinc-800 text-xs font-medium text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition"
               >
-                <ThemeIcon className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                <ThemeIcon className="w-3.5 h-3.5 hp-accent-text" />
                 <span className="hidden md:inline capitalize">{themePreference}</span>
               </button>
 
@@ -344,18 +359,11 @@ export default function AppShell({ children }) {
                 )}
               </div>
 
-              {/* Mobile Settings & More Drawer trigger */}
-              <Link
-                to="/settings"
-                className="p-2 rounded-xl text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 lg:hidden"
-                aria-label="Settings"
-              >
-                <Settings className="w-4 h-4" />
-              </Link>
+              {/* Mobile More Drawer trigger (Settings inside drawer) */}
               <button
                 type="button"
                 onClick={() => setMoreDrawerOpen(true)}
-                className="p-2 rounded-xl text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 lg:hidden"
+                className="p-1.5 sm:p-2 rounded-xl text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 lg:hidden"
                 aria-label="All Modules"
               >
                 <Menu className="w-4 h-4" />
@@ -407,7 +415,7 @@ export default function AppShell({ children }) {
               <Link
                 to="/add"
                 aria-label="Add transaction"
-                className="-mt-6 w-14 h-14 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center shadow-lg shadow-emerald-600/35 ring-4 ring-[#fafafa] dark:ring-[#09090b] active:scale-95 transition"
+                className="-mt-6 w-14 h-14 rounded-full hp-accent-btn flex items-center justify-center ring-4 ring-[#fafafa] dark:ring-[#09090b] active:scale-95 transition"
               >
                 <Plus className="w-6 h-6" />
               </Link>

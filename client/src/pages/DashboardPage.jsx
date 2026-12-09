@@ -2,18 +2,28 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Plus, ArrowUpRight, ArrowDownRight, Wallet, ShieldCheck,
-  Repeat, CheckCircle2, ChevronRight, Sparkles, BellRing, Zap, X, Users
+  Repeat, CheckCircle2, ChevronRight, Sparkles, BellRing, Zap, X, Users, PieChart, Target
 } from 'lucide-react';
 import DynamicIcon from '../components/DynamicIcon';
 import ChartCanvas from '../components/ChartCanvas';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
 import { apiFetch } from '../utils/api';
-import { formatMoney, formatRelativeDateLabel, getGreeting, toInputDate } from '../utils/format';
+import { formatDisplayMoney, formatRelativeDateLabel, getGreeting, toInputDate } from '../utils/format';
 import { parseQuickEntry } from '../utils/nlpParser';
+
+const QUICK_STARTER_CHIPS = [
+  { label: 'Coffee ₹150', value: '150 coffee upi' },
+  { label: 'Cab ₹120', value: '120 cab upi' },
+  { label: 'Groceries ₹500', value: '500 groceries upi' },
+  { label: 'Lunch ₹250', value: '250 lunch cash' },
+  { label: 'Salary +₹25,000', value: '+25000 salary' },
+];
 
 export default function DashboardPage() {
   const { user } = useAuth();
+  const { privacyMode } = useTheme();
   const toast = useToast();
   const currency = user?.currency || 'INR';
 
@@ -69,7 +79,7 @@ export default function DashboardPage() {
         },
       });
       setQuickInput('');
-      toast.success(`Saved ${formatMoney(amt, currency)} (${parsed.title || cat?.name || 'Entry'})`);
+      toast.success(`Saved ${formatDisplayMoney(amt, currency, false)} (${parsed.title || cat?.name || 'Entry'})`);
       window.dispatchEvent(new Event('hp-data-updated'));
     } catch (err) {
       toast.error(err.message || 'Could not save entry');
@@ -188,30 +198,45 @@ export default function DashboardPage() {
         </div>
       ) : (
         <>
-          {/* Instant 1-Line Quick Add Bar */}
-          <form
-            onSubmit={handleQuickLog}
-            className="rounded-2xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800 p-2 sm:p-2.5 flex items-center gap-2 shadow-xs"
-          >
-            <div className="w-8 h-8 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-              <Zap className="w-4 h-4" />
-            </div>
-            <input
-              type="text"
-              value={quickInput}
-              onChange={(e) => setQuickInput(e.target.value)}
-              placeholder='Quick log: "250 coffee upi" or "+15000 salary"'
-              aria-label="Quick expense entry"
-              className="flex-1 min-w-0 bg-transparent text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none px-1"
-            />
-            <button
-              type="submit"
-              disabled={quickSaving || !quickInput.trim()}
-              className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition disabled:opacity-50 shrink-0"
+          {/* Instant 1-Line Quick Add Bar + Starter Chips */}
+          <div className="space-y-2 hp-animate-in">
+            <form
+              onSubmit={handleQuickLog}
+              className="rounded-2xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800 p-2 sm:p-2.5 flex items-center gap-2 shadow-xs focus-within:ring-2 focus-within:ring-emerald-500/30 transition"
             >
-              {quickSaving ? 'Saving...' : 'Log'}
-            </button>
-          </form>
+              <div className="w-8 h-8 rounded-xl hp-accent-soft flex items-center justify-center shrink-0">
+                <Zap className="w-4 h-4" />
+              </div>
+              <input
+                type="text"
+                value={quickInput}
+                onChange={(e) => setQuickInput(e.target.value)}
+                placeholder='Quick log: "250 coffee upi" or "+15000 salary"'
+                aria-label="Quick expense entry"
+                className="flex-1 min-w-0 bg-transparent text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none px-1"
+              />
+              <button
+                type="submit"
+                disabled={quickSaving || !quickInput.trim()}
+                className="px-3.5 py-2 rounded-xl hp-accent-btn text-xs font-semibold transition disabled:opacity-50 shrink-0"
+              >
+                {quickSaving ? 'Saving...' : 'Log'}
+              </button>
+            </form>
+
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+              {QUICK_STARTER_CHIPS.map((chip) => (
+                <button
+                  key={chip.label}
+                  type="button"
+                  onClick={() => setQuickInput(chip.value)}
+                  className="px-2.5 py-1 rounded-full border border-zinc-200/90 dark:border-zinc-800 bg-white dark:bg-[#121217] text-[11px] font-medium text-zinc-600 dark:text-zinc-300 hover:border-emerald-500/50 hover:text-zinc-900 dark:hover:text-white whitespace-nowrap transition shrink-0"
+                >
+                  {chip.label}
+                </button>
+              ))}
+            </div>
+          </div>
 
           {/* Clean Onboarding Card for Fresh Accounts */}
           {!guideDismissed && data?.recentTransactions?.length === 0 && (
@@ -262,11 +287,11 @@ export default function DashboardPage() {
           )}
 
           {/* Hero Row: Monthly Budget Progress + Quick KPI Cards + Financial Health Pulse */}
-          <div className="grid lg:grid-cols-12 gap-4">
+          <div className="grid lg:grid-cols-12 gap-4 hp-animate-in">
             {/* Primary Budget & Spend Hero Card */}
-            <div className="lg:col-span-5 rounded-3xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800 p-5 shadow-xs flex flex-col justify-between">
+            <div className="lg:col-span-5 rounded-3xl bg-white dark:bg-[#121217] hp-hero-surface border border-zinc-200 dark:border-zinc-800 ring-1 ring-inset ring-black/5 dark:ring-white/5 p-5 shadow-xs flex flex-col justify-between">
               <div>
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                     Spent this month
                   </span>
@@ -284,37 +309,63 @@ export default function DashboardPage() {
                   )}
                 </div>
 
-                <div className="mt-2 font-display font-extrabold text-3xl sm:text-4xl tabular-nums">
-                  {formatMoney(data?.curMonthSpend || 0, currency)}
+                <div className="mt-2 flex items-end justify-between gap-3">
+                  <div className="font-display font-extrabold text-3xl sm:text-4xl tabular-nums">
+                    {formatDisplayMoney(data?.curMonthSpend || 0, currency, privacyMode)}
+                  </div>
+                  {(() => {
+                    const days = Math.max(7, new Date().getDate());
+                    const map = new Map((data?.dailyTrend || []).map((d) => [Number(d._id), Number(d.total) || 0]));
+                    const pts = [];
+                    for (let i = Math.max(1, days - 11); i <= days; i += 1) pts.push(map.get(i) || 0);
+                    const max = Math.max(1, ...pts);
+                    if (!pts.some((v) => v > 0)) return null;
+                    const W = 96;
+                    const H = 32;
+                    const coords = pts.map((v, idx) => {
+                      const x = pts.length > 1 ? (idx / (pts.length - 1)) * (W - 4) + 2 : W / 2;
+                      const y = H - 4 - (v / max) * (H - 8);
+                      return `${x.toFixed(1)},${y.toFixed(1)}`;
+                    });
+                    const areaPts = `2,${H - 2} ${coords.join(' ')} ${(W - 2).toFixed(1)},${H - 2}`;
+                    return (
+                      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="shrink-0 overflow-visible" aria-hidden="true">
+                        <polygon points={areaPts} fill="var(--hp-accent-soft)" />
+                        <polyline fill="none" stroke="var(--hp-accent)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" points={coords.join(' ')} />
+                      </svg>
+                    );
+                  })()}
                 </div>
 
                 {data?.monthlyBudget > 0 ? (
                   <div className="mt-4">
                     <div className="h-2.5 w-full rounded-full bg-zinc-100 dark:bg-zinc-800 overflow-hidden">
                       <div
-                        className={`h-full rounded-full transition-all duration-500 ${
-                          data.budgetPct >= 100
-                            ? 'bg-rose-500'
-                            : data.budgetPct >= 80
-                              ? 'bg-amber-500'
-                              : 'bg-emerald-600'
-                        }`}
-                        style={{ width: `${Math.min(100, data.budgetPct)}%` }}
+                        className="h-full rounded-full transition-all duration-500"
+                        style={{
+                          width: `${Math.min(100, data.budgetPct)}%`,
+                          backgroundColor:
+                            data.budgetPct >= 100
+                              ? '#ef4444'
+                              : data.budgetPct >= 80
+                                ? '#f59e0b'
+                                : 'var(--hp-accent)',
+                        }}
                       />
                     </div>
                     <div className="flex items-center justify-between mt-2 text-xs font-medium text-zinc-500 dark:text-zinc-400 tabular-nums">
-                      <span>Budget {formatMoney(data.monthlyBudget, currency)}</span>
+                      <span>Budget {formatDisplayMoney(data.monthlyBudget, currency, privacyMode)}</span>
                       <span className={data.budgetLeft < 0 ? 'text-rose-500 font-semibold' : ''}>
                         {data.budgetLeft < 0
-                          ? `Over ${formatMoney(Math.abs(data.budgetLeft), currency)}`
-                          : `Left ${formatMoney(data.budgetLeft, currency)}`}
+                          ? `Over ${formatDisplayMoney(Math.abs(data.budgetLeft), currency, privacyMode)}`
+                          : `Left ${formatDisplayMoney(data.budgetLeft, currency, privacyMode)}`}
                       </span>
                     </div>
                   </div>
                 ) : (
                   <Link
                     to="/settings"
-                    className="inline-flex items-center gap-1 mt-3 text-sm font-semibold text-emerald-600 dark:text-emerald-400 hover:underline"
+                    className="inline-flex items-center gap-1 mt-3 text-sm font-semibold hp-accent-text hover:underline"
                   >
                     Set a monthly budget &rarr;
                   </Link>
@@ -325,7 +376,7 @@ export default function DashboardPage() {
               <div className="mt-5 pt-4 border-t border-zinc-100 dark:border-zinc-800/80 grid grid-cols-2 gap-3">
                 <div className="p-3 rounded-2xl bg-zinc-50 dark:bg-zinc-900/70">
                   <div className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Today</div>
-                  <div className="text-lg font-bold tabular-nums mt-0.5">{formatMoney(data?.todaySpend || 0, currency)}</div>
+                  <div className="text-lg font-bold tabular-nums mt-0.5">{formatDisplayMoney(data?.todaySpend || 0, currency, privacyMode)}</div>
                 </div>
                 <Link
                   to="/fixed"
@@ -335,7 +386,7 @@ export default function DashboardPage() {
                     <span>Fixed / month</span>
                     <ChevronRight className="w-3.5 h-3.5" />
                   </div>
-                  <div className="text-lg font-bold tabular-nums mt-0.5">{formatMoney(data?.fixedMonthlyCommitment || 0, currency)}</div>
+                  <div className="text-lg font-bold tabular-nums mt-0.5">{formatDisplayMoney(data?.fixedMonthlyCommitment || 0, currency, privacyMode)}</div>
                 </Link>
               </div>
             </div>
@@ -351,7 +402,7 @@ export default function DashboardPage() {
                 </div>
                 <div className="mt-3 min-w-0">
                   <div className="font-display font-bold text-base min-[380px]:text-lg sm:text-xl tabular-nums truncate">
-                    {formatMoney(data?.totalAccountBalance || 0, currency)}
+                    {formatDisplayMoney(data?.totalAccountBalance || 0, currency, privacyMode)}
                   </div>
                   <Link to="/accounts" className="text-[11px] text-indigo-600 dark:text-indigo-400 font-medium hover:underline truncate block">
                     {data?.accounts?.length || 0} active wallets &rarr;
@@ -368,7 +419,7 @@ export default function DashboardPage() {
                 </div>
                 <div className="mt-3 min-w-0">
                   <div className="font-display font-bold text-base min-[380px]:text-lg sm:text-xl text-emerald-600 dark:text-emerald-400 tabular-nums truncate">
-                    {formatMoney(data?.totalIncome || 0, currency)}
+                    {formatDisplayMoney(data?.totalIncome || 0, currency, privacyMode)}
                   </div>
                   <span className="text-[11px] text-zinc-400 block truncate">Selected range</span>
                 </div>
@@ -383,9 +434,9 @@ export default function DashboardPage() {
                 </div>
                 <div className="mt-3 min-w-0">
                   <div className="font-display font-bold text-base min-[380px]:text-lg sm:text-xl text-rose-600 dark:text-rose-400 tabular-nums truncate">
-                    {formatMoney(data?.totalExpense || 0, currency)}
+                    {formatDisplayMoney(data?.totalExpense || 0, currency, privacyMode)}
                   </div>
-                  <span className="text-[11px] text-zinc-400 block truncate">Net {formatMoney(data?.netCashflow || 0, currency)}</span>
+                  <span className="text-[11px] text-zinc-400 block truncate">Net {formatDisplayMoney(data?.netCashflow || 0, currency, privacyMode)}</span>
                 </div>
               </div>
 
@@ -398,7 +449,7 @@ export default function DashboardPage() {
                 </div>
                 <div className="mt-3 min-w-0">
                   <div className="font-display font-bold text-base min-[380px]:text-lg sm:text-xl tabular-nums truncate">
-                    {formatMoney(data?.healthPulse?.safeToSpendDaily || 0, currency)}
+                    {formatDisplayMoney(data?.healthPulse?.safeToSpendDaily || 0, currency, privacyMode)}
                   </div>
                   <span className="text-[11px] text-zinc-400 block truncate">{data?.healthPulse?.remainingDays || 0} days left</span>
                 </div>
@@ -406,10 +457,10 @@ export default function DashboardPage() {
             </div>
 
             {/* Unique WealthPulse Financial Health Card */}
-            <div className="lg:col-span-3 rounded-3xl bg-gradient-to-br from-emerald-600 to-indigo-700 text-white p-5 flex flex-col justify-between shadow-md shadow-emerald-600/15">
+            <div className="lg:col-span-3 rounded-3xl hp-wealth-card text-white p-5 flex flex-col justify-between">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold uppercase tracking-wider text-emerald-100">WealthPulse Score</span>
-                <ShieldCheck className="w-4 h-4 text-emerald-200" />
+                <span className="text-xs font-semibold uppercase tracking-wider text-white/80">WealthPulse Score</span>
+                <ShieldCheck className="w-4 h-4 text-white/80" />
               </div>
 
               <div className="my-3 flex items-end gap-3">
@@ -417,7 +468,7 @@ export default function DashboardPage() {
                   {data?.healthPulse?.score || 0}
                 </div>
                 <div className="pb-1">
-                  <div className="text-xs font-semibold text-emerald-200">/ 100</div>
+                  <div className="text-xs font-semibold text-white/80">/ 100</div>
                   <div className="text-sm font-bold">{data?.healthPulse?.tier || 'Healthy'}</div>
                 </div>
               </div>
@@ -429,11 +480,11 @@ export default function DashboardPage() {
                 </div>
                 <div className="flex justify-between">
                   <span>Daily Burn</span>
-                  <strong className="tabular-nums">{formatMoney(data?.healthPulse?.dailyBurnRate || 0, currency)}/d</strong>
+                  <strong className="tabular-nums">{formatDisplayMoney(data?.healthPulse?.dailyBurnRate || 0, currency, privacyMode)}/d</strong>
                 </div>
                 <div className="flex justify-between">
                   <span>Owed via Splits</span>
-                  <strong className="tabular-nums">{formatMoney(data?.pendingSplitsTotal || 0, currency)}</strong>
+                  <strong className="tabular-nums">{formatDisplayMoney(data?.pendingSplitsTotal || 0, currency, privacyMode)}</strong>
                 </div>
               </div>
             </div>
@@ -442,7 +493,7 @@ export default function DashboardPage() {
           {/* Prominent Mobile + Quick Add Button */}
           <Link
             to="/add"
-            className="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-sm shadow-emerald-600/20 transition lg:hidden"
+            className="w-full py-3.5 rounded-2xl hp-accent-btn font-semibold text-sm flex items-center justify-center gap-2 transition lg:hidden"
           >
             <Plus className="w-5 h-5" />
             Add Expense / Income / Transfer
@@ -485,7 +536,7 @@ export default function DashboardPage() {
 
                         <div className="flex items-center gap-3 shrink-0">
                           <div className="text-right">
-                            <div className="text-sm font-bold tabular-nums">{formatMoney(item.amount, currency)}</div>
+                            <div className="text-sm font-bold tabular-nums">{formatDisplayMoney(item.amount, currency, privacyMode)}</div>
                           </div>
                           {item.isRecordedThisCycle ? (
                             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-semibold">
@@ -575,7 +626,7 @@ export default function DashboardPage() {
                             }`}
                           >
                             {tx.type === 'income' ? '+' : tx.type === 'expense' ? '-' : ''}
-                            {formatMoney(tx.amount, currency)}
+                            {formatDisplayMoney(tx.amount, currency, privacyMode)}
                           </div>
                         </Link>
                       );
@@ -625,55 +676,77 @@ export default function DashboardPage() {
                 </div>
               )}
 
-              {/* Spending by Category Donut */}
-              {categoryChartData && (
-                <div className="rounded-3xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800 p-4">
-                  <div className="flex items-center justify-between mb-3">
-                    <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                      Category Mix
-                    </h2>
-                    <Link to="/stats" className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:underline">
-                      Monthly Stats
-                    </Link>
-                  </div>
+              {/* Spending by Category Donut (or Clean Preview Empty State) */}
+              <div className="rounded-3xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800 p-4">
+                <div className="flex items-center justify-between mb-3">
+                  <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                    Category Mix
+                  </h2>
+                  <Link to="/stats" className="text-xs font-semibold hp-accent-text hover:underline">
+                    Monthly Stats
+                  </Link>
+                </div>
+                {categoryChartData ? (
                   <ChartCanvas
                     type="doughnut"
                     data={categoryChartData}
                     height={200}
                     options={{ cutout: '66%' }}
                   />
-                </div>
-              )}
-
-              {/* Savings Goals Strip */}
-              {data?.goals?.length > 0 && (
-                <div className="rounded-3xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800 p-4 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                      Savings Goals
-                    </h2>
-                    <Link to="/goals" className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:underline">
-                      Manage
+                ) : (
+                  <div className="py-6 px-3 text-center rounded-2xl border border-dashed border-zinc-200 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-900/40">
+                    <div className="w-10 h-10 rounded-full hp-accent-soft flex items-center justify-center mx-auto mb-2">
+                      <PieChart className="w-5 h-5" />
+                    </div>
+                    <p className="text-xs font-semibold">Category breakdown appears here</p>
+                    <p className="text-[11px] text-zinc-500 mt-0.5 mb-3">Log your first expense above to see live charts.</p>
+                    <Link to="/add" className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl hp-accent-soft text-xs font-semibold">
+                      + Add Expense
                     </Link>
                   </div>
-                  {data.goals.slice(0, 3).map((g) => {
+                )}
+              </div>
+
+              {/* Savings Goals Strip (or Clean Preview Empty State) */}
+              <div className="rounded-3xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800 p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                    Savings Goals
+                  </h2>
+                  <Link to="/goals" className="text-xs font-semibold hp-accent-text hover:underline">
+                    Manage
+                  </Link>
+                </div>
+                {data?.goals?.length > 0 ? (
+                  data.goals.slice(0, 3).map((g) => {
                     const pct = g.targetAmount > 0 ? Math.min(100, Math.round((g.currentAmount / g.targetAmount) * 100)) : 0;
                     return (
                       <div key={g._id}>
                         <div className="flex justify-between text-xs font-semibold mb-1">
                           <span className="truncate">{g.name}</span>
                           <span className="tabular-nums text-zinc-500">
-                            {formatMoney(g.currentAmount, currency)} / {formatMoney(g.targetAmount, currency)} ({pct}%)
+                            {formatDisplayMoney(g.currentAmount, currency, privacyMode)} / {formatDisplayMoney(g.targetAmount, currency, privacyMode)} ({pct}%)
                           </span>
                         </div>
                         <div className="h-2 rounded-full bg-zinc-100 dark:bg-zinc-800 overflow-hidden">
-                          <div className="h-full rounded-full" style={{ width: `${pct}%`, backgroundColor: g.color || '#059669' }} />
+                          <div className="h-full rounded-full transition-all duration-500" style={{ width: `${pct}%`, backgroundColor: g.color || '#059669' }} />
                         </div>
                       </div>
                     );
-                  })}
-                </div>
-              )}
+                  })
+                ) : (
+                  <div className="py-5 px-3 text-center rounded-2xl border border-dashed border-zinc-200 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-900/40">
+                    <div className="w-10 h-10 rounded-full hp-accent-soft flex items-center justify-center mx-auto mb-2">
+                      <Target className="w-5 h-5" />
+                    </div>
+                    <p className="text-xs font-semibold">No savings goals yet</p>
+                    <p className="text-[11px] text-zinc-500 mt-0.5 mb-3">Set an emergency reserve or wishlist target.</p>
+                    <Link to="/goals" className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl hp-accent-soft text-xs font-semibold">
+                      + Create Goal
+                    </Link>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         </>

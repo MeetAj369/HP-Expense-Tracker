@@ -373,6 +373,20 @@ export async function handleStaticRequest(url, options = {}) {
     saveDb(db);
     return { status: 'success', message: 'Account created.', data: acc };
   }
+  if (pathname.startsWith('/api/accounts/') && method === 'PUT') {
+    const id = pathname.split('/').pop();
+    const acc = db.accounts.find((a) => a._id === id);
+    if (!acc) return { status: 'error', message: 'Account not found.' };
+    if (body.name) acc.name = String(body.name).trim();
+    if (body.type) acc.type = body.type;
+    if (body.color) acc.color = body.color;
+    if (body.creditLimit !== undefined) acc.creditLimit = roundMoney(body.creditLimit);
+    if (body.currentBalance !== undefined && !Number.isNaN(Number(body.currentBalance))) {
+      acc.currentBalance = roundMoney(body.currentBalance);
+    }
+    saveDb(db);
+    return { status: 'success', message: 'Account updated.', data: acc };
+  }
   if (pathname.startsWith('/api/accounts/') && method === 'DELETE') {
     const id = pathname.split('/').pop();
     db.accounts = db.accounts.filter((a) => a._id !== id);
@@ -761,6 +775,15 @@ export async function handleStaticRequest(url, options = {}) {
       }
     }
 
+    const dailyMap = {};
+    for (const t of db.transactions.filter((x) => x.type === 'expense' && new Date(x.transactionDate) >= startCurM && new Date(x.transactionDate) <= endCurM)) {
+      const day = new Date(t.transactionDate).getDate();
+      dailyMap[day] = roundMoney((dailyMap[day] || 0) + t.amount);
+    }
+    const dailyTrend = Object.entries(dailyMap)
+      .map(([d, total]) => ({ _id: Number(d), total }))
+      .sort((a, b) => a._id - b._id);
+
     const daysInMonth = new Date(curYear, now.getMonth() + 1, 0).getDate();
     const remainingDays = Math.max(1, daysInMonth - now.getDate() + 1);
     const savingsRate = totalIncome > 0 ? Number((((totalIncome - totalExpense) / totalIncome) * 100).toFixed(1)) : 0;
@@ -788,6 +811,7 @@ export async function handleStaticRequest(url, options = {}) {
         recentTransactions: [...db.transactions].sort((a, b) => new Date(b.transactionDate) - new Date(a.transactionDate)).slice(0, 8).map((t) => populateTx(t, db)),
         categoryBreakdown,
         monthlyChart,
+        dailyTrend,
         goals: db.goals,
         accounts: db.accounts,
         pendingSplitsTotal: roundMoney(pendingSplitsTotal),

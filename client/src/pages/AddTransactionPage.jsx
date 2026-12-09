@@ -23,12 +23,16 @@ export default function AddTransactionPage() {
   const recurringId = searchParams.get('recurring');
   const recurringDateParam = searchParams.get('date');
   const initialQuickParam = searchParams.get('quick');
+  const initialTypeParam = searchParams.get('type');
+  const initialFromParam = searchParams.get('from');
 
   const [categories, setCategories] = useState([]);
   const [paymentMethods, setPaymentMethods] = useState([]);
   const [accounts, setAccounts] = useState([]);
 
-  const [type, setType] = useState('expense');
+  const [type, setType] = useState(
+    ['expense', 'income', 'transfer'].includes(initialTypeParam) ? initialTypeParam : 'expense'
+  );
   const [amount, setAmount] = useState('');
   const [categoryId, setCategoryId] = useState('');
   const [paymentMethodId, setPaymentMethodId] = useState('');
@@ -71,8 +75,15 @@ export default function AddTransactionPage() {
         if (!editId && !recurringId) {
           const upiPm = pms.find((p) => p.name.toLowerCase() === 'upi') || pms[0];
           if (upiPm) setPaymentMethodId(upiPm._id);
-          if (accs[0]) setAccountId(accs[0]._id);
-          if (accs[1]) setToAccountId(accs[1]._id);
+          const preferredAcc = initialFromParam && accs.find((a) => a._id === initialFromParam);
+          if (preferredAcc) {
+            setAccountId(preferredAcc._id);
+            const other = accs.find((a) => a._id !== preferredAcc._id);
+            if (other) setToAccountId(other._id);
+          } else {
+            if (accs[0]) setAccountId(accs[0]._id);
+            if (accs[1]) setToAccountId(accs[1]._id);
+          }
 
           if (initialQuickParam) {
             const parsed = parseQuickEntry(initialQuickParam, { categories: cats, paymentMethods: pms, accounts: accs });
@@ -131,7 +142,7 @@ export default function AddTransactionPage() {
     return () => {
       mounted = false;
     };
-  }, [editId, recurringId, recurringDateParam, initialQuickParam, toast]);
+  }, [editId, recurringId, recurringDateParam, initialQuickParam, initialFromParam, toast]);
 
   const filteredCategories = useMemo(() => {
     return categories.filter((c) => c.type === type || c.type === 'both');

@@ -3,12 +3,14 @@ import { Plus, Trash2, PieChart } from 'lucide-react';
 import DynamicIcon from '../components/DynamicIcon';
 import ConfirmModal from '../components/ConfirmModal';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
 import { apiFetch } from '../utils/api';
-import { formatMoney } from '../utils/format';
+import { formatDisplayMoney } from '../utils/format';
 
 export default function BudgetsPage() {
   const { user, refreshUser } = useAuth();
+  const { privacyMode } = useTheme();
   const toast = useToast();
   const currency = user?.currency || 'INR';
 
@@ -104,7 +106,7 @@ export default function BudgetsPage() {
         <button
           type="button"
           onClick={() => setShowForm((v) => !v)}
-          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition"
+          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl hp-accent-btn text-xs font-semibold transition"
         >
           <Plus className="w-4 h-4" />
           Set Budget
@@ -199,24 +201,24 @@ export default function BudgetsPage() {
                   <div>
                     <div className="text-[11px] text-zinc-400">Spent</div>
                     <div className={`font-display font-bold text-xl tabular-nums ${over ? 'text-rose-600 dark:text-rose-400' : ''}`}>
-                      {formatMoney(b.spent, currency)}
+                      {formatDisplayMoney(b.spent, currency, privacyMode)}
                     </div>
                   </div>
                   <div className="text-right">
                     <div className="text-[11px] text-zinc-400">Cap</div>
-                    <div className="font-semibold text-sm tabular-nums">{formatMoney(b.limit, currency)}</div>
+                    <div className="font-semibold text-sm tabular-nums">{formatDisplayMoney(b.limit, currency, privacyMode)}</div>
                   </div>
                 </div>
 
                 <div className="h-2.5 rounded-full bg-zinc-100 dark:bg-zinc-800 overflow-hidden mb-2">
-                  <div className={`h-full rounded-full ${barColor}`} style={{ width: `${Math.min(100, b.pct)}%` }} />
+                  <div className={`h-full rounded-full transition-all duration-500 ${barColor}`} style={{ width: `${Math.min(100, b.pct)}%` }} />
                 </div>
 
                 <div className="flex justify-between text-xs">
                   <span className={over ? 'text-rose-500 font-semibold' : warn ? 'text-amber-600 font-semibold' : 'text-zinc-500'}>
                     {over
-                      ? `Over by ${formatMoney(b.spent - b.limit, currency)}`
-                      : `${formatMoney(b.remaining, currency)} left`}
+                      ? `Over by ${formatDisplayMoney(b.spent - b.limit, currency, privacyMode)}`
+                      : `${formatDisplayMoney(b.remaining, currency, privacyMode)} left`}
                   </span>
                   <span className="font-bold tabular-nums">{b.pct}%</span>
                 </div>
