@@ -26,7 +26,9 @@ export default function UserAvatar({ user, src, size = 36, className = '' }) {
     .join('')
     .toUpperCase() || 'HP';
 
-  const pxStyle = { width: size, height: size, fontSize: Math.max(11, Math.round(size * 0.36)) };
+  const sizeRem = `${(size / 16).toFixed(3)}rem`;
+  const fontRem = `${(Math.max(11, Math.round(size * 0.36)) / 16).toFixed(3)}rem`;
+  const pxStyle = { width: sizeRem, height: sizeRem, fontSize: fontRem };
 
   if (photoUrl && !imgFailed) {
     return (
@@ -34,7 +36,7 @@ export default function UserAvatar({ user, src, size = 36, className = '' }) {
         src={photoUrl}
         alt={user?.name || 'Profile'}
         onError={() => setImgFailed(true)}
-        style={{ width: size, height: size }}
+        style={{ width: sizeRem, height: sizeRem }}
         className={`rounded-full object-cover shrink-0 ring-2 ring-white/80 dark:ring-zinc-800 bg-zinc-200 dark:bg-zinc-800 ${className}`}
       />
     );

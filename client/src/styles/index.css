@@ -141,7 +141,7 @@
     input:not([type='checkbox']):not([type='radio']):not([type='range']),
     select,
     textarea {
-      font-size: 16px !important;
+      font-size: max(16px, 1rem) !important;
     }
   }
 
@@ -286,4 +286,25 @@
     box-shadow: none !important;
     break-inside: avoid;
   }
+}
+
+/* Force crisp single-column / 2-col mobile grid stacking when Android "Desktop site" keeps a wide layout viewport on a phone */
+html.hp-force-mobile [class*='sm:grid-cols-'],
+html.hp-force-mobile [class*='md:grid-cols-'],
+html.hp-force-mobile [class*='lg:grid-cols-'] {
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+html.hp-force-mobile .grid.grid-cols-2[class*='lg:grid-cols-'],
+html.hp-force-mobile .grid.grid-cols-2[class*='sm:grid-cols-'] {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+}
+html.hp-force-mobile .grid.grid-cols-3[class*='sm:grid-cols-'] {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+}
+html.hp-force-mobile [class*='lg:col-span-'] {
+  grid-column: span 1 / span 1 !important;
+}
+html.hp-force-mobile [class*='sm:flex-row'] {
+  flex-direction: column !important;
+  align-items: stretch !important;
 }

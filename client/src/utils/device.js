@@ -13,6 +13,14 @@ export function detectDeviceType() {
   const ua = navigator.userAgent || '';
   const width = window.innerWidth || document.documentElement?.clientWidth || 1024;
   const maxTouch = navigator.maxTouchPoints || 0;
+  const coarsePointer = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+  const isTouch = maxTouch > 0 || coarsePointer;
+  const minScreen = Math.min(window.screen?.width || 9999, window.screen?.height || 9999);
+
+  // Hardware phone check FIRST so Android Chrome "Desktop site" UA spoofing (Linux x86_64) & wide viewports still resolve to mobile
+  if (isTouch && minScreen > 0 && minScreen <= 560) {
+    return 'mobile';
+  }
 
   // Explicit mobile phone user-agents
   if (/iphone|ipod|windows phone|iemobile|blackberry|opera mini|mobile/i.test(ua) && !/ipad/i.test(ua)) {
@@ -28,6 +36,9 @@ export function detectDeviceType() {
   }
   if (/macintosh/i.test(ua) && maxTouch > 1) {
     return width < 768 ? 'mobile' : 'tablet';
+  }
+  if (isTouch && minScreen > 560 && minScreen <= 1024 && !/windows nt/i.test(ua)) {
+    return 'tablet';
   }
 
   // Responsive viewport fallback (e.g. narrow screens or mobile DevTools testing)

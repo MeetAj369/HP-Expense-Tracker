@@ -23,6 +23,7 @@ export default function AuthPage() {
   const { login, register } = useAuth();
   const { themePreference, setThemePreference } = useTheme();
   const deviceType = useDeviceType();
+  const isMobileView = deviceType === 'mobile';
   const SystemIcon = getSystemIcon(deviceType);
   const toast = useToast();
   const navigate = useNavigate();
@@ -81,7 +82,7 @@ export default function AuthPage() {
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">{t.label}</span>
+                <span className={isMobileView ? 'hidden' : 'hidden sm:inline'}>{t.label}</span>
               </button>
               );
             })}

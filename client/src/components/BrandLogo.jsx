@@ -44,13 +44,13 @@ export default function BrandLogo({
     <div className={`inline-flex items-center gap-2.5 select-none min-w-0 ${className}`}>
       <div
         className="shrink-0 rounded-xl overflow-hidden flex items-center justify-center"
-        style={{ width: size, height: size }}
+        style={{ width: `${size / 16}rem`, height: `${size / 16}rem` }}
       >
         {!imgFailed ? (
           <img
             src={logoSrc}
             alt="HP Personal Expense Tracker Logo"
-            style={{ width: size, height: size, objectFit: 'contain' }}
+            style={{ width: `${size / 16}rem`, height: `${size / 16}rem`, objectFit: 'contain' }}
             onError={() => setImgFailed(true)}
           />
         ) : (

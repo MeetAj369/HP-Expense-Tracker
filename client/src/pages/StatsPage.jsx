@@ -5,11 +5,13 @@ import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import PaymentMethodVisual from '../components/PaymentMethodVisual';
 import { apiFetch } from '../utils/api';
+import { useDeviceType } from '../utils/device';
 import { formatDisplayMoney } from '../utils/format';
 
 export default function StatsPage() {
   const { user } = useAuth();
   const { privacyMode } = useTheme();
+  const isMobileView = useDeviceType() === 'mobile';
   const currency = user?.currency || 'INR';
 
   const now = new Date();
@@ -42,7 +44,7 @@ export default function StatsPage() {
     <div className="space-y-5 max-w-3xl mx-auto">
       <div className="flex items-center justify-between">
         <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight">Statistics</h1>
-        <Link to="/settings" className="p-2 rounded-xl text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800 lg:hidden">
+        <Link to="/settings" className={`p-2 rounded-xl text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800 ${isMobileView ? '' : 'lg:hidden'}`}>
           <Settings className="w-5 h-5" />
         </Link>
       </div>

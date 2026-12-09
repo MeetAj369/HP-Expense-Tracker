@@ -49,6 +49,7 @@ export default function AppShell({ children }) {
   } = useAuth();
   const { themePreference, setThemePreference, privacyMode, togglePrivacyMode } = useTheme();
   const deviceType = useDeviceType();
+  const isMobileView = deviceType === 'mobile';
   const SystemIcon = getSystemIcon(deviceType);
   const location = useLocation();
   const navigate = useNavigate();
@@ -214,7 +215,7 @@ export default function AppShell({ children }) {
     <div className="min-h-[100dvh] flex bg-[#fafafa] dark:bg-[#09090b] text-zinc-900 dark:text-zinc-100">
       {/* Desktop Sidebar */}
       <aside
-        className={`hidden lg:flex flex-col fixed inset-y-0 left-0 z-30 border-r border-zinc-200 dark:border-zinc-800/80 bg-white dark:bg-[#0e0e13] transition-[width] duration-200 ${
+        className={`${isMobileView ? 'hidden' : 'hidden lg:flex'} flex-col fixed inset-y-0 left-0 z-30 border-r border-zinc-200 dark:border-zinc-800/80 bg-white dark:bg-[#0e0e13] transition-[width] duration-200 ${
           collapsed ? 'w-[76px]' : 'w-64'
         }`}
       >
@@ -325,20 +326,23 @@ export default function AppShell({ children }) {
       </aside>
 
       {/* Main Content Area */}
-      <div className={`flex-1 flex flex-col min-w-0 transition-[padding] duration-200 ${collapsed ? 'lg:pl-[76px]' : 'lg:pl-64'}`}>
+      <div className={`flex-1 flex flex-col min-w-0 transition-[padding] duration-200 ${isMobileView ? '' : collapsed ? 'lg:pl-[76px]' : 'lg:pl-64'}`}>
         {/* Top Bar (Desktop + Compact Mobile Header) */}
         {!isFocusedEntry && (
           <header className="sticky top-0 z-20 pt-safe border-b border-zinc-200/80 dark:border-zinc-800/80 bg-white/85 dark:bg-[#0e0e13]/85 backdrop-blur-md">
-            <div className="h-14 sm:h-16 px-3 sm:px-4 lg:px-8 px-safe flex items-center justify-between gap-1.5 sm:gap-3">
+            <div className={`h-14 sm:h-16 px-3 sm:px-4 ${isMobileView ? '' : 'lg:px-8'} px-safe flex items-center justify-between gap-1.5 sm:gap-3`}>
               <div className="flex items-center gap-2 min-w-0 flex-1">
-                <Link to="/" className="lg:hidden min-w-0 max-w-[148px] min-[375px]:max-w-[185px] sm:max-w-none overflow-hidden">
+                <Link
+                  to="/"
+                  className={`${isMobileView ? '' : 'lg:hidden'} min-w-0 max-w-[9.25rem] min-[375px]:max-w-[11.5rem] overflow-hidden`}
+                >
                   <BrandLogo brandSettings={user?.brandSettings} size={32} className="w-full" />
                 </Link>
 
               <button
                 type="button"
                 onClick={() => setCmdOpen(true)}
-                className="hidden sm:inline-flex items-center gap-2.5 px-3 py-1.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 text-xs text-zinc-500 dark:text-zinc-400 hover:border-emerald-500/50 transition w-56 md:w-72"
+                className={`${isMobileView ? 'hidden' : 'hidden sm:inline-flex'} items-center gap-2.5 px-3 py-1.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 text-xs text-zinc-500 dark:text-zinc-400 hover:border-emerald-500/50 transition w-56 md:w-72`}
               >
                 <Search className="w-3.5 h-3.5 shrink-0" />
                 <span className="truncate flex-1 text-left">Quick search or "₹500 food upi"...</span>
@@ -362,7 +366,7 @@ export default function AppShell({ children }) {
                 <button
                   type="button"
                   onClick={promptPwaInstall}
-                  className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 transition"
+                  className={`${isMobileView ? 'hidden' : 'hidden sm:inline-flex'} items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 transition`}
                 >
                   <Download className="w-3.5 h-3.5" />
                   Install App
@@ -372,7 +376,7 @@ export default function AppShell({ children }) {
               <button
                 type="button"
                 onClick={() => setCmdOpen(true)}
-                className="sm:hidden p-1.5 rounded-xl text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                className={`${isMobileView ? '' : 'sm:hidden'} p-1.5 rounded-xl text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800`}
                 aria-label="Quick command"
               >
                 <Search className="w-4 h-4" />
@@ -401,7 +405,7 @@ export default function AppShell({ children }) {
                 className="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-xl border border-zinc-200 dark:border-zinc-800 text-xs font-medium text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition"
               >
                 <ThemeIcon className="w-3.5 h-3.5 hp-accent-text" />
-                <span className="hidden md:inline capitalize">{themePreference}</span>
+                <span className={`${isMobileView ? 'hidden' : 'hidden md:inline'} capitalize`}>{themePreference}</span>
               </button>
 
               {/* Notifications */}
@@ -449,7 +453,7 @@ export default function AppShell({ children }) {
               <button
                 type="button"
                 onClick={() => setMoreDrawerOpen(true)}
-                className="p-1.5 sm:p-2 rounded-xl text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 lg:hidden"
+                className={`p-1.5 sm:p-2 rounded-xl text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 ${isMobileView ? '' : 'lg:hidden'}`}
                 aria-label="All Modules"
               >
                 <Menu className="w-4 h-4" />
@@ -460,7 +464,7 @@ export default function AppShell({ children }) {
         )}
 
         {/* Main View */}
-        <main className={`flex-1 w-full max-w-6xl mx-auto px-3.5 sm:px-6 lg:px-8 py-4 sm:py-5 px-safe ${isFocusedEntry ? 'pt-safe pb-safe' : 'pb-dock-safe lg:pb-10'}`}>
+        <main className={`flex-1 w-full max-w-6xl mx-auto px-3.5 sm:px-6 ${isMobileView ? '' : 'lg:px-8'} py-4 sm:py-5 px-safe ${isFocusedEntry ? 'pt-safe pb-safe' : isMobileView ? 'pb-dock-safe' : 'pb-dock-safe lg:pb-10'}`}>
           {children}
         </main>
       </div>
@@ -469,7 +473,7 @@ export default function AppShell({ children }) {
       {!isFocusedEntry && (
         <nav
           aria-label="Main"
-          className="lg:hidden fixed bottom-0 inset-x-0 z-30 border-t border-zinc-200 dark:border-zinc-800 bg-white/95 dark:bg-[#0e0e13]/95 backdrop-blur-lg pb-safe"
+          className={`${isMobileView ? '' : 'lg:hidden'} fixed bottom-0 inset-x-0 z-30 border-t border-zinc-200 dark:border-zinc-800 bg-white/95 dark:bg-[#0e0e13]/95 backdrop-blur-lg pb-safe`}
         >
           <div className="grid grid-cols-5 items-center h-14 max-w-lg mx-auto relative">
             <NavLink
@@ -536,7 +540,7 @@ export default function AppShell({ children }) {
 
       {/* Mobile "All Modules" Slide-up / Side Sheet */}
       {moreDrawerOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden flex justify-end bg-black/50 backdrop-blur-xs" onClick={() => setMoreDrawerOpen(false)}>
+        <div className={`fixed inset-0 z-50 ${isMobileView ? '' : 'lg:hidden'} flex justify-end bg-black/50 backdrop-blur-xs`} onClick={() => setMoreDrawerOpen(false)}>
           <div
             className="w-72 max-w-[85vw] h-full bg-white dark:bg-[#111116] border-l border-zinc-200 dark:border-zinc-800 p-4 pt-safe pb-safe flex flex-col justify-between overflow-y-auto"
             onClick={(e) => e.stopPropagation()}

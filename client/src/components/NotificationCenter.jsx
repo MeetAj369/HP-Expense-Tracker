@@ -3,6 +3,7 @@ import {
   Sparkles, CheckCheck, Trash2, X, Volume2, VolumeX, ArrowRight, BellRing, Check
 } from 'lucide-react';
 import { formatTimeAgo } from '../utils/notify';
+import { useDeviceType } from '../utils/device';
 
 const FILTER_TABS = [
   { id: 'all', label: 'All' },
@@ -47,6 +48,7 @@ export default function NotificationCenter({
   onSendTest,
 }) {
   const [tab, setTab] = useState('all');
+  const isMobileView = useDeviceType() === 'mobile';
 
   const filtered = useMemo(
     () => notifications.filter((n) => matchesTab(n, tab)),
@@ -59,12 +61,12 @@ export default function NotificationCenter({
     <>
       {/* Backdrop on mobile for comfortable tap-outside close */}
       <div
-        className="fixed inset-0 z-30 bg-black/25 backdrop-blur-[1px] sm:bg-transparent sm:backdrop-blur-none"
+        className={`fixed inset-0 z-30 bg-black/25 backdrop-blur-[1px] ${isMobileView ? '' : 'sm:bg-transparent sm:backdrop-blur-none'}`}
         onClick={onClose}
       />
 
       <div
-        className="fixed inset-x-3 top-16 sm:inset-auto sm:absolute sm:right-0 sm:top-full sm:mt-2 sm:w-[400px] rounded-3xl bg-white dark:bg-[#13131a] border border-zinc-200 dark:border-zinc-800 shadow-2xl z-40 overflow-hidden hp-sheet-in"
+        className={`fixed inset-x-3 top-16 ${isMobileView ? '' : 'sm:inset-auto sm:absolute sm:right-0 sm:top-full sm:mt-2 sm:w-[25rem]'} rounded-3xl bg-white dark:bg-[#13131a] border border-zinc-200 dark:border-zinc-800 shadow-2xl z-40 overflow-hidden hp-sheet-in`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}

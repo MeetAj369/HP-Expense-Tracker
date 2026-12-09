@@ -13,6 +13,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
 import { apiFetch } from '../utils/api';
 import { getCachedData, setCachedData } from '../utils/metaCache';
+import { useDeviceType } from '../utils/device';
 import { formatDisplayMoney, formatRelativeDateLabel, getGreeting, toInputDate } from '../utils/format';
 import { parseQuickEntry } from '../utils/nlpParser';
 
@@ -27,6 +28,7 @@ const QUICK_STARTER_CHIPS = [
 export default function DashboardPage() {
   const { user, setUnreadNotifications } = useAuth();
   const { privacyMode } = useTheme();
+  const isMobileView = useDeviceType() === 'mobile';
   const toast = useToast();
   const currency = user?.currency || 'INR';
 
@@ -576,7 +578,7 @@ export default function DashboardPage() {
           {/* Prominent Mobile + Quick Add Button */}
           <Link
             to="/add"
-            className="w-full py-3.5 rounded-2xl hp-accent-btn font-semibold text-sm flex items-center justify-center gap-2 transition lg:hidden"
+            className={`w-full py-3.5 rounded-2xl hp-accent-btn font-semibold text-sm flex items-center justify-center gap-2 transition ${isMobileView ? '' : 'lg:hidden'}`}
           >
             <Plus className="w-5 h-5" />
             Add Expense / Income / Transfer
