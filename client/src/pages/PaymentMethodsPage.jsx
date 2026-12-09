@@ -2,12 +2,17 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import ConfirmModal from '../components/ConfirmModal';
 import PaymentMethodVisual, { getPaymentMethodMeta } from '../components/PaymentMethodVisual';
+import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { apiFetch } from '../utils/api';
+import { getCachedData, setCachedData } from '../utils/metaCache';
 
 export default function PaymentMethodsPage() {
+  const { user } = useAuth();
+  const cacheScope = user?.id || 'default';
   const toast = useToast();
-  const [methods, setMethods] = useState([]);
+  const [methods, setMethods] = useState(() => getCachedData(cacheScope, 'tx_meta')?.paymentMethods || []);
+  const [loading, setLoading] = useState(() => !(getCachedData(cacheScope, 'tx_meta')?.paymentMethods?.length));
   const [name, setName] = useState('');
   const [icon, setIcon] = useState('credit-card');
   const [saving, setSaving] = useState(false);
@@ -16,11 +21,16 @@ export default function PaymentMethodsPage() {
   const loadMethods = useCallback(async () => {
     try {
       const res = await apiFetch('/api/payment-methods');
-      setMethods(res.data || []);
+      const list = Array.isArray(res.data) ? res.data : res.data?.items || [];
+      setMethods(list);
+      const prevMeta = getCachedData(cacheScope, 'tx_meta') || {};
+      setCachedData(cacheScope, 'tx_meta', { ...prevMeta, paymentMethods: list });
     } catch {
       // ignore
+    } finally {
+      setLoading(false);
     }
-  }, []);
+  }, [cacheScope]);
 
   useEffect(() => {
     loadMethods();
@@ -57,8 +67,8 @@ export default function PaymentMethodsPage() {
     }
   };
 
-  const customPms = methods.filter((m) => !m.isDefault);
-  const systemPms = methods.filter((m) => m.isDefault);
+  const customPms = methods.filter((m) => !m.isDefault && Boolean(m.userId));
+  const systemPms = methods.filter((m) => m.isDefault || !m.userId);
 
   return (
     <div className="space-y-6 max-w-4xl mx-auto">
@@ -122,25 +132,35 @@ export default function PaymentMethodsPage() {
       )}
 
       <section className="space-y-2.5">
-        <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-500">Payment Channels ({systemPms.length})</h2>
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-          {systemPms.map((m) => {
-            const meta = getPaymentMethodMeta(m);
-            return (
-              <div
-                key={m._id}
-                className="relative overflow-hidden p-3.5 rounded-2xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800 flex items-center gap-3 shadow-xs hover:border-zinc-300 dark:hover:border-zinc-700 transition"
-              >
-                <div className={`h-1 inset-x-0 top-0 absolute bg-gradient-to-r ${meta.barColor}`} />
-                <PaymentMethodVisual method={m} size="md" />
-                <div className="min-w-0">
-                  <div className="text-xs sm:text-sm font-bold truncate">{m.name}</div>
-                  <div className="text-[10px] sm:text-[11px] text-zinc-400 truncate">{meta.tagline}</div>
+        <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-500">
+          Payment Channels {loading && systemPms.length === 0 ? '' : `(${systemPms.length})`}
+        </h2>
+        {loading && systemPms.length === 0 ? (
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 animate-pulse">
+            {[1, 2, 3, 4, 5, 6].map((i) => (
+              <div key={i} className="h-16 rounded-2xl bg-zinc-200/70 dark:bg-zinc-800/60" />
+            ))}
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+            {systemPms.map((m) => {
+              const meta = getPaymentMethodMeta(m);
+              return (
+                <div
+                  key={m._id}
+                  className="relative overflow-hidden p-3.5 rounded-2xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800 flex items-center gap-3 shadow-xs hover:border-zinc-300 dark:hover:border-zinc-700 transition"
+                >
+                  <div className={`h-1 inset-x-0 top-0 absolute bg-gradient-to-r ${meta.barColor}`} />
+                  <PaymentMethodVisual method={m} size="md" />
+                  <div className="min-w-0">
+                    <div className="text-xs sm:text-sm font-bold truncate">{m.name}</div>
+                    <div className="text-[10px] sm:text-[11px] text-zinc-400 truncate">{meta.tagline}</div>
+                  </div>
                 </div>
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+        )}
       </section>
 
       <ConfirmModal

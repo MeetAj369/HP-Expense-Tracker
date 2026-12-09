@@ -93,13 +93,14 @@ export default function DashboardPage() {
       const txDate = parsed.transactionDate || toInputDate(new Date());
 
       // Optimistically clear bar & reflect entry immediately without blocking UI
+      const optId = `opt_${Date.now()}`;
       setQuickInput('');
       if (data) {
         const isExpense = txType === 'expense';
         const isIncome = txType === 'income';
         const balDelta = isIncome ? amt : isExpense ? -amt : 0;
         const optimisticTx = {
-          _id: `opt_${Date.now()}`,
+          _id: optId,
           type: txType,
           title: entryTitle,
           amount: amt,
@@ -124,7 +125,7 @@ export default function DashboardPage() {
         });
       }
 
-      await apiFetch('/api/transactions', {
+      const savedRes = await apiFetch('/api/transactions', {
         method: 'POST',
         body: {
           type: txType,
@@ -136,6 +137,18 @@ export default function DashboardPage() {
           transactionDate: txDate,
         },
       });
+      if (savedRes?.data?._id) {
+        setData((cur) =>
+          cur
+            ? {
+                ...cur,
+                recentTransactions: (cur.recentTransactions || []).map((t) =>
+                  t._id === optId ? savedRes.data : t
+                ),
+              }
+            : cur
+        );
+      }
       toast.success(`Saved ${formatDisplayMoney(amt, currency, false)} (${entryTitle})`);
       loadDashboard(range, { silent: true });
     } catch (err) {
@@ -644,17 +657,22 @@ export default function DashboardPage() {
                     </div>
                   ) : (
                     data.recentTransactions.map((tx) => {
+                      const isPending = String(tx._id).startsWith('opt_');
                       const color =
                         tx.type === 'income'
                           ? '#10b981'
                           : tx.type === 'transfer'
                             ? '#4c6fff'
                             : tx.categoryId?.color || '#059669';
+                      const RowTag = isPending ? 'div' : Link;
+                      const rowProps = isPending ? {} : { to: `/add?id=${tx._id}` };
                       return (
-                        <Link
+                        <RowTag
                           key={tx._id}
-                          to={`/add?id=${tx._id}`}
-                          className="p-3.5 sm:p-4 flex items-center justify-between gap-3 hover:bg-zinc-50 dark:hover:bg-zinc-900/50 transition"
+                          {...rowProps}
+                          className={`p-3.5 sm:p-4 flex items-center justify-between gap-3 transition ${
+                            isPending ? 'opacity-80 cursor-wait' : 'hover:bg-zinc-50 dark:hover:bg-zinc-900/50'
+                          }`}
                         >
                           <div className="flex items-center gap-3 min-w-0">
                             <div
@@ -708,7 +726,7 @@ export default function DashboardPage() {
                             {tx.type === 'income' ? '+' : tx.type === 'expense' ? '-' : ''}
                             {formatDisplayMoney(tx.amount, currency, privacyMode)}
                           </div>
-                        </Link>
+                        </RowTag>
                       );
                     })
                   )}

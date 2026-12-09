@@ -1,73 +1,48 @@
 import React, { useId } from 'react';
 
 export function getPaymentMethodMeta(methodOrName, iconFallback = '') {
-  const rawName = typeof methodOrName === 'string' ? methodOrName : methodOrName?.name || '';
-  const icon = typeof methodOrName === 'object' ? methodOrName?.icon || iconFallback : iconFallback;
-  const n = `${rawName} ${icon}`.toLowerCase();
+  const rawName = (typeof methodOrName === 'string' ? methodOrName : methodOrName?.name || '').toLowerCase();
+  const icon = (typeof methodOrName === 'object' ? methodOrName?.icon || iconFallback : iconFallback).toLowerCase();
 
-  if (n.includes('upi') || n.includes('gpay') || n.includes('phonepe') || n.includes('paytm') || n.includes('bhim')) {
-    return {
-      kind: 'upi',
-      tagline: 'Instant QR / VPA',
-      barColor: 'from-orange-500 to-emerald-500',
-    };
+  // Check explicit name keywords first (order matters: e.g. 'auto debit' before 'debit', 'debit' before 'credit-card' icon)
+  if (rawName.includes('auto') || rawName.includes('mandate') || rawName.includes('ecs') || rawName.includes('recurring')) {
+    return { kind: 'autodebit', tagline: 'e-Mandate / ECS', barColor: 'from-purple-500 to-indigo-600' };
   }
-  if (n.includes('cash') || n.includes('banknote')) {
-    return {
-      kind: 'cash',
-      tagline: 'Physical Notes',
-      barColor: 'from-emerald-500 to-green-600',
-    };
+  if (rawName.includes('upi') || rawName.includes('gpay') || rawName.includes('phonepe') || rawName.includes('paytm') || rawName.includes('bhim')) {
+    return { kind: 'upi', tagline: 'Instant QR / VPA', barColor: 'from-orange-500 to-emerald-500' };
   }
-  if (n.includes('credit')) {
-    return {
-      kind: 'credit',
-      tagline: 'Revolving Credit',
-      barColor: 'from-violet-600 to-amber-500',
-    };
+  if (rawName.includes('cash')) {
+    return { kind: 'cash', tagline: 'Physical Notes', barColor: 'from-emerald-500 to-green-600' };
   }
-  if (n.includes('debit') || n.includes('atm') || (n.includes('card') && !n.includes('credit'))) {
-    return {
-      kind: 'debit',
-      tagline: 'Bank Tap / PIN',
-      barColor: 'from-sky-500 to-indigo-600',
-    };
+  if (rawName.includes('debit') || rawName.includes('atm')) {
+    return { kind: 'debit', tagline: 'Bank Tap / PIN', barColor: 'from-sky-500 to-indigo-600' };
   }
-  if (n.includes('bank transfer') || n.includes('neft') || n.includes('imps') || n.includes('rtgs') || n.includes('landmark')) {
-    return {
-      kind: 'bank',
-      tagline: 'NEFT / IMPS Rail',
-      barColor: 'from-indigo-500 to-blue-600',
-    };
+  if (rawName.includes('credit') || rawName.includes('visa') || rawName.includes('mastercard') || rawName.includes('amex')) {
+    return { kind: 'credit', tagline: 'Revolving Credit', barColor: 'from-violet-600 to-amber-500' };
   }
-  if (n.includes('net') || n.includes('globe')) {
-    return {
-      kind: 'netbank',
-      tagline: 'Web Banking',
-      barColor: 'from-cyan-500 to-sky-600',
-    };
+  if (rawName.includes('bank transfer') || rawName.includes('neft') || rawName.includes('imps') || rawName.includes('rtgs')) {
+    return { kind: 'bank', tagline: 'NEFT / IMPS Rail', barColor: 'from-indigo-500 to-blue-600' };
   }
-  if (n.includes('wallet')) {
-    return {
-      kind: 'wallet',
-      tagline: 'Digital Balance',
-      barColor: 'from-teal-500 to-emerald-600',
-    };
+  if (rawName.includes('net banking') || rawName.includes('netbanking')) {
+    return { kind: 'netbank', tagline: 'Web Banking', barColor: 'from-cyan-500 to-sky-600' };
   }
-  if (n.includes('auto') || n.includes('mandate') || n.includes('repeat')) {
-    return {
-      kind: 'autodebit',
-      tagline: 'e-Mandate / ECS',
-      barColor: 'from-purple-500 to-indigo-600',
-    };
+  if (rawName.includes('wallet')) {
+    return { kind: 'wallet', tagline: 'Digital Balance', barColor: 'from-teal-500 to-emerald-600' };
   }
-  if (n.includes('cheque') || n.includes('check') || n.includes('file-text')) {
-    return {
-      kind: 'cheque',
-      tagline: 'Bank Leaf / Draft',
-      barColor: 'from-amber-500 to-yellow-600',
-    };
+  if (rawName.includes('cheque') || rawName.includes('check')) {
+    return { kind: 'cheque', tagline: 'Bank Leaf / Draft', barColor: 'from-amber-500 to-yellow-600' };
   }
+
+  // Fallback by icon when custom name doesn't match keyword above
+  if (icon === 'smartphone') return { kind: 'upi', tagline: 'Instant QR / VPA', barColor: 'from-orange-500 to-emerald-500' };
+  if (icon === 'banknote') return { kind: 'cash', tagline: 'Physical Notes', barColor: 'from-emerald-500 to-green-600' };
+  if (icon === 'credit-card') return { kind: 'debit', tagline: 'Card Payment', barColor: 'from-sky-500 to-indigo-600' };
+  if (icon === 'landmark') return { kind: 'bank', tagline: 'NEFT / IMPS Rail', barColor: 'from-indigo-500 to-blue-600' };
+  if (icon === 'globe') return { kind: 'netbank', tagline: 'Web Banking', barColor: 'from-cyan-500 to-sky-600' };
+  if (icon === 'wallet') return { kind: 'wallet', tagline: 'Digital Balance', barColor: 'from-teal-500 to-emerald-600' };
+  if (icon === 'repeat') return { kind: 'autodebit', tagline: 'e-Mandate / ECS', barColor: 'from-purple-500 to-indigo-600' };
+  if (icon === 'file-text') return { kind: 'cheque', tagline: 'Bank Leaf / Draft', barColor: 'from-amber-500 to-yellow-600' };
+
   return {
     kind: 'other',
     tagline: 'Custom Channel',
