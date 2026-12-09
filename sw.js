@@ -1,5 +1,5 @@
 /* HP Personal Expense Tracker — Subpath-Safe PWA Service Worker */
-const CACHE_NAME = 'hp-tracker-shell-v11';
+const CACHE_NAME = 'hp-tracker-shell-v12';
 
 function scopedUrl(rel) {
   return new URL(rel, self.registration.scope).href;
@@ -87,12 +87,20 @@ self.addEventListener('fetch', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
+  const targetRel = event.notification?.data?.url || '';
+  const cleanRel = targetRel.startsWith('/') ? targetRel.slice(1) : targetRel;
+  const targetUrl = scopedUrl(cleanRel);
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientsArr) => {
       for (const client of clientsArr) {
-        if ('focus' in client) return client.focus();
+        if ('focus' in client) {
+          if (cleanRel && 'navigate' in client) {
+            return client.navigate(targetUrl).then((c) => (c ? c.focus() : client.focus()));
+          }
+          return client.focus();
+        }
       }
-      if (self.clients.openWindow) return self.clients.openWindow(scopedUrl(''));
+      if (self.clients.openWindow) return self.clients.openWindow(targetUrl);
     })
   );
 });
