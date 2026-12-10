@@ -103,3 +103,64 @@ export function parseQuickEntry(input, { categories = [], paymentMethods = [], a
     merchant: cleanedNote,
   };
 }
+
+/**
+ * Parses copied Bank / UPI / Card SMS alerts into structured transaction fields.
+ * Example: "INR 450.00 debited from HDFC A/c **1234 via UPI to SWIGGY"
+ */
+export function parseBankSms(rawSms, { categories = [], paymentMethods = [], accounts = [] }) {
+  const raw = String(rawSms || '').trim();
+  if (!raw) return null;
+
+  let type = 'expense';
+  if (/\b(credited|received|deposited|refund|cashback|salary credited)\b/i.test(raw) && !/\b(debited|spent|paid)\b/i.test(raw)) {
+    type = 'income';
+  } else if (/\b(debited|spent|paid|sent|withdrawn|purchase)\b/i.test(raw)) {
+    type = 'expense';
+  }
+
+  // Prefer explicit currency-prefixed amount over masked A/c digits (e.g. **1234) or dates
+  let amount = '';
+  const currencyMatch =
+    raw.match(/(?:rs\.?|inr|₹|\$|€|£)\s*([\d,]+(?:\.\d{1,2})?)/i) ||
+    raw.match(/(?:debited|credited|spent|paid|sent)\s+(?:by|for|of|with)?\s*(?:rs\.?|inr|₹)?\s*([\d,]+(?:\.\d{1,2})?)/i);
+
+  if (currencyMatch) {
+    amount = String(Number(currencyMatch[1].replace(/,/g, '')));
+  } else {
+    const numMatch = raw.match(/\b(\d{1,6}(?:\.\d{1,2})?)\b/);
+    if (numMatch) amount = String(Number(numMatch[1]));
+  }
+
+  // Extract merchant / payee from SMS phrases ("to Swiggy", "at Amazon", "VPA swiggy@axis", "from Employer")
+  let merchant = '';
+  const payeeMatch =
+    raw.match(/(?:\b(?:to|at|towards|merchant)\s+)([a-z0-9][a-z0-9\s.&'-]{1,36}?)(?=\s+(?:via|on|using|from|ref|upi|a\/c|bal|avl)\b|[.,;|\n]|$)/i) ||
+    raw.match(/\bvpa\s+([a-z0-9._-]+)@/i) ||
+    (type === 'income' ? raw.match(/(?:\bfrom\s+)([a-z0-9][a-z0-9\s.&'-]{1,32}?)(?=\s+(?:on|via|ref)\b|[.,;|\n]|$)/i) : null);
+
+  if (payeeMatch?.[1]) {
+    merchant = payeeMatch[1].replace(/[@._-]+/g, ' ').replace(/\s+/g, ' ').trim();
+    if (/^\d+$/.test(merchant)) merchant = '';
+  }
+
+  // Delegate category/payment/account inference via parseQuickEntry on normalized text
+  const normalizedForParse = `${type === 'income' ? '+' : ''}${amount || ''} ${merchant} ${raw}`;
+  const inferred = parseQuickEntry(normalizedForParse, { categories, paymentMethods, accounts });
+
+  // Format clean readable title
+  const prettyMerchant = merchant
+    ? merchant.replace(/\b\w/g, (ch) => ch.toUpperCase())
+    : inferred?.title || (type === 'income' ? 'Bank Credit' : 'UPI / Card Payment');
+
+  return {
+    type,
+    amount: amount || inferred?.amount || '',
+    categoryId: inferred?.categoryId || '',
+    paymentMethodId: inferred?.paymentMethodId || '',
+    accountId: inferred?.accountId || '',
+    transactionDate: toInputDate(new Date()),
+    title: prettyMerchant.slice(0, 60),
+    merchant: prettyMerchant.slice(0, 60),
+  };
+}

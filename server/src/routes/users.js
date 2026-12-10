@@ -30,6 +30,12 @@ const profileSchema = z.object({
     )
     .optional(),
   avatarPreset: z.enum(['emerald', 'sky', 'indigo', 'amber', 'rose', 'slate']).optional(),
+  upiId: z
+    .string()
+    .trim()
+    .max(100)
+    .refine((v) => v === '' || /^[a-z0-9._-]{2,}@[a-z0-9.-]{2,}$/i.test(v), 'Enter a valid UPI ID (e.g. name@okaxis).')
+    .optional(),
   dailyReminder: z
     .object({
       enabled: z.boolean(),
@@ -77,6 +83,7 @@ router.patch('/profile', async (req, res, next) => {
     if (d.themePreference !== undefined) user.themePreference = d.themePreference;
     if (d.profilePhoto !== undefined) user.profilePhoto = d.profilePhoto;
     if (d.avatarPreset !== undefined) user.avatarPreset = d.avatarPreset;
+    if (d.upiId !== undefined) user.upiId = d.upiId;
     if (d.dailyReminder !== undefined) user.dailyReminder = d.dailyReminder;
     if (d.notificationPrefs !== undefined) {
       user.notificationPrefs = {

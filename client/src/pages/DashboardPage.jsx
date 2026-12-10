@@ -7,6 +7,7 @@ import {
 import DynamicIcon from '../components/DynamicIcon';
 import ChartCanvas from '../components/ChartCanvas';
 import UserAvatar from '../components/UserAvatar';
+import MerchantAvatar from '../components/MerchantAvatar';
 import PaymentMethodVisual from '../components/PaymentMethodVisual';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -16,14 +17,15 @@ import { getCachedData, setCachedData } from '../utils/metaCache';
 import { unlockNotificationAudio } from '../utils/notify';
 import { useDeviceType } from '../utils/device';
 import { formatDisplayMoney, formatRelativeDateLabel, getGreeting, toInputDate } from '../utils/format';
+import { haptic } from '../utils/haptics';
 import { parseQuickEntry } from '../utils/nlpParser';
 
-const QUICK_STARTER_CHIPS = [
-  { label: 'Coffee ₹150', value: '150 coffee upi' },
-  { label: 'Cab ₹120', value: '120 cab upi' },
-  { label: 'Groceries ₹500', value: '500 groceries upi' },
-  { label: 'Lunch ₹250', value: '250 lunch cash' },
-  { label: 'Salary +₹25,000', value: '+25000 salary' },
+const DEFAULT_QUICK_TEMPLATES = [
+  { label: '☕ Chai ₹30', value: '30 chai coffee upi' },
+  { label: '☕ Coffee ₹150', value: '150 coffee upi' },
+  { label: '🚇 Metro ₹60', value: '60 metro transport upi' },
+  { label: '🍲 Lunch ₹180', value: '180 lunch food upi' },
+  { label: '💼 Salary +₹25k', value: '+25000 salary' },
 ];
 
 export default function DashboardPage() {
@@ -85,11 +87,11 @@ export default function DashboardPage() {
     }
   }, [cacheScope, range, setUnreadNotifications]);
 
-  const handleQuickLog = async (e) => {
-    e.preventDefault();
-    const raw = quickInput.trim();
+  const submitQuickText = async (rawText) => {
+    const raw = String(rawText || '').trim();
     if (!raw || quickSaving) return;
     unlockNotificationAudio();
+    haptic.tap();
     setQuickSaving(true);
     const prevInput = quickInput;
     const prevData = data;
@@ -98,6 +100,7 @@ export default function DashboardPage() {
       const parsed = parseQuickEntry(raw, { ...meta, accounts: data?.accounts || [] });
       const amt = Number(parsed?.amount);
       if (!amt || amt <= 0) {
+        haptic.error();
         toast.error('Include an amount, e.g. "250 lunch upi"');
         return;
       }
@@ -165,9 +168,11 @@ export default function DashboardPage() {
             : cur
         );
       }
-      toast.success(`Saved ${formatDisplayMoney(amt, currency, false)} (${entryTitle})`);
+      haptic.success();
+      toast.success(`Logged ${formatDisplayMoney(amt, currency, false)} (${entryTitle})`);
       loadDashboard(range, { silent: true });
     } catch (err) {
+      haptic.error();
       setQuickInput(prevInput);
       if (prevData) setData(prevData);
       toast.error(err.message || 'Could not save entry');
@@ -175,6 +180,34 @@ export default function DashboardPage() {
       setQuickSaving(false);
     }
   };
+
+  const handleQuickLog = (e) => {
+    e.preventDefault();
+    submitQuickText(quickInput);
+  };
+
+  // Build smart 1-Tap quick-spend buttons from user's recent recurring spends + crisp defaults
+  const quickTemplates = (() => {
+    const seen = new Set();
+    const list = [];
+    for (const t of data?.recentTransactions || []) {
+      if (t.type !== 'expense' || !t.title || !t.amount) continue;
+      const cleanName = t.title.split(' ').slice(0, 2).join(' ');
+      const key = `${cleanName.toLowerCase()}_${Math.round(t.amount)}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      list.push({
+        label: `⚡ ${cleanName} ${formatDisplayMoney(t.amount, currency, false)}`,
+        value: `${t.amount} ${t.title} ${t.paymentMethodId?.name || 'upi'}`,
+      });
+      if (list.length >= 2) break;
+    }
+    for (const def of DEFAULT_QUICK_TEMPLATES) {
+      if (list.length >= 5) break;
+      list.push(def);
+    }
+    return list;
+  })();
 
   useEffect(() => {
     loadDashboard(range);
@@ -319,12 +352,16 @@ export default function DashboardPage() {
             </form>
 
             <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-              {QUICK_STARTER_CHIPS.map((chip) => (
+              <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 shrink-0 mr-0.5">
+                1-Tap Log
+              </span>
+              {quickTemplates.map((chip) => (
                 <button
                   key={chip.label}
                   type="button"
-                  onClick={() => setQuickInput(chip.value)}
-                  className="px-2.5 py-1 rounded-full border border-zinc-200/90 dark:border-zinc-800 bg-white dark:bg-[#121217] text-[11px] font-medium text-zinc-600 dark:text-zinc-300 hover:border-emerald-500/50 hover:text-zinc-900 dark:hover:text-white whitespace-nowrap transition shrink-0"
+                  disabled={quickSaving}
+                  onClick={() => submitQuickText(chip.value)}
+                  className="px-2.5 py-1 rounded-full border border-zinc-200/90 dark:border-zinc-800 bg-white dark:bg-[#121217] text-[11px] font-medium text-zinc-700 dark:text-zinc-200 hover:border-emerald-500/60 hover:bg-emerald-500/10 hover:text-emerald-700 dark:hover:text-emerald-300 whitespace-nowrap transition shrink-0 disabled:opacity-50"
                 >
                   {chip.label}
                 </button>
@@ -616,12 +653,6 @@ export default function DashboardPage() {
                   ) : (
                     data.recentTransactions.map((tx) => {
                       const isPending = String(tx._id).startsWith('opt_');
-                      const color =
-                        tx.type === 'income'
-                          ? '#10b981'
-                          : tx.type === 'transfer'
-                            ? '#4c6fff'
-                            : tx.categoryId?.color || '#059669';
                       const RowTag = isPending ? 'div' : Link;
                       const rowProps = isPending ? {} : { to: `/add?id=${tx._id}` };
                       return (
@@ -633,12 +664,7 @@ export default function DashboardPage() {
                           }`}
                         >
                           <div className="flex items-center gap-3 min-w-0">
-                            <div
-                              className="w-10 h-10 rounded-full flex items-center justify-center text-white shrink-0 font-bold text-sm"
-                              style={{ backgroundColor: color }}
-                            >
-                              <DynamicIcon name={tx.categoryId?.icon || (tx.type === 'transfer' ? 'repeat' : 'tag')} className="w-4 h-4" />
-                            </div>
+                            <MerchantAvatar tx={tx} />
                             <div className="min-w-0">
                               <div className="flex items-center gap-1.5">
                                 <span className="text-sm font-semibold truncate">{tx.title}</span>

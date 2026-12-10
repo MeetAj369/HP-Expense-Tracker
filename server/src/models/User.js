@@ -45,6 +45,12 @@ const userSchema = new mongoose.Schema(
       enum: ['emerald', 'sky', 'indigo', 'amber', 'rose', 'slate'],
       default: 'emerald',
     },
+    upiId: {
+      type: String,
+      default: '',
+      trim: true,
+      maxlength: 100,
+    },
     dailyReminder: {
       enabled: { type: Boolean, default: false },
       time: { type: String, default: '21:00' },
@@ -85,6 +91,7 @@ userSchema.methods.toSafeJSON = function toSafeJSON() {
     themePreference: this.themePreference,
     profilePhoto: this.profilePhoto || '',
     avatarPreset: this.avatarPreset || 'emerald',
+    upiId: this.upiId || '',
     dailyReminder: this.dailyReminder,
     notificationPrefs: this.notificationPrefs || { funAlerts: true, soundEnabled: true },
     brandSettings: this.brandSettings,

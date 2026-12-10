@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Search, SlidersHorizontal, Trash2, Repeat, Users, CheckCircle2, Download, Plus
+  Search, SlidersHorizontal, Trash2, Repeat, Users, CheckCircle2, Download, Plus, MessageCircle, Copy, X
 } from 'lucide-react';
-import DynamicIcon from '../components/DynamicIcon';
+import MerchantAvatar from '../components/MerchantAvatar';
 import ConfirmModal from '../components/ConfirmModal';
 import PaymentMethodVisual from '../components/PaymentMethodVisual';
 import { useAuth } from '../context/AuthContext';
@@ -11,7 +11,8 @@ import { useTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
 import { apiFetch, downloadExportFile } from '../utils/api';
 import { getCachedData, getCachedUrl, setCachedData, setCachedUrl } from '../utils/metaCache';
-import { formatDayHeading, formatDisplayMoney } from '../utils/format';
+import { formatDayHeading, formatDisplayMoney, formatMoney } from '../utils/format';
+import { haptic } from '../utils/haptics';
 
 export default function HistoryPage() {
   const { user } = useAuth();
@@ -44,6 +45,7 @@ export default function HistoryPage() {
 
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
+  const [activeRemindKey, setActiveRemindKey] = useState(null);
 
   useEffect(() => {
     Promise.all([
@@ -156,12 +158,38 @@ export default function HistoryPage() {
   };
 
   const toggleSplitPaid = async (txId, splitId) => {
+    haptic.tap();
     try {
       await apiFetch(`/api/transactions/${txId}/splits/${splitId}`, { method: 'PATCH', body: {} });
+      haptic.success();
       toast.success('Split status updated');
       fetchHistory();
     } catch (err) {
       toast.error(err.message || 'Update failed');
+    }
+  };
+
+  const buildSplitReminder = (tx, split) => {
+    const amtText = formatMoney(split.amount, currency);
+    const upiLine = user?.upiId
+      ? `\nPay via UPI: upi://pay?pa=${encodeURIComponent(user.upiId)}&pn=${encodeURIComponent(user.name || 'Friend')}&am=${Number(split.amount).toFixed(2)}&cu=${currency}&tn=${encodeURIComponent(tx.title || 'Split share')}`
+      : '';
+    const msg = `Hey ${split.personName}! Friendly reminder for "${tx.title}" — your share is ${amtText}.${upiLine}\n(Sent from HP Expense Tracker)`;
+    return {
+      text: msg,
+      whatsappUrl: `https://wa.me/?text=${encodeURIComponent(msg)}`,
+    };
+  };
+
+  const handleCopyReminder = async (tx, split) => {
+    const { text } = buildSplitReminder(tx, split);
+    try {
+      await navigator.clipboard?.writeText(text);
+      haptic.success();
+      toast.success(`Copied ${split.personName}'s reminder${user?.upiId ? ' with UPI link' : ''}!`);
+      setActiveRemindKey(null);
+    } catch {
+      toast.info(text);
     }
   };
 
@@ -411,23 +439,11 @@ export default function HistoryPage() {
 
               <div className="rounded-3xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800 divide-y divide-zinc-100 dark:divide-zinc-800/80 overflow-hidden">
                 {group.items.map((tx) => {
-                  const badgeColor =
-                    tx.type === 'income'
-                      ? '#10b981'
-                      : tx.type === 'transfer'
-                        ? '#4c6fff'
-                        : tx.categoryId?.color || '#059669';
-
                   return (
                     <div key={tx._id} className="p-3.5 sm:p-4 hover:bg-zinc-50/70 dark:hover:bg-zinc-900/40 transition">
                       <div className="flex items-center justify-between gap-3">
                         <Link to={`/add?id=${tx._id}`} className="flex items-center gap-3 min-w-0 flex-1">
-                          <div
-                            className="w-10 h-10 rounded-full flex items-center justify-center text-white shrink-0"
-                            style={{ backgroundColor: badgeColor }}
-                          >
-                            <DynamicIcon name={tx.categoryId?.icon || (tx.type === 'transfer' ? 'repeat' : 'tag')} className="w-4 h-4" />
-                          </div>
+                          <MerchantAvatar tx={tx} />
                           <div className="min-w-0">
                             <div className="flex items-center gap-1.5">
                               <span className="text-sm font-semibold truncate">{tx.title}</span>
@@ -480,25 +496,78 @@ export default function HistoryPage() {
                         </div>
                       </div>
 
-                      {/* Split Shares Strip */}
+                      {/* Split Shares Strip + 1-Tap WhatsApp / UPI Reminder */}
                       {tx.splits?.length > 0 && (
-                        <div className="mt-2.5 pl-13 flex flex-wrap gap-1.5">
-                          {tx.splits.map((s) => (
-                            <button
-                              key={s._id}
-                              type="button"
-                              onClick={() => toggleSplitPaid(tx._id, s._id)}
-                              className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border transition ${
-                                s.isPaid
-                                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300 line-through opacity-75'
-                                  : 'bg-amber-500/10 border-amber-500/30 text-amber-700 dark:text-amber-300'
-                              }`}
-                              title="Click to toggle settled status"
-                            >
-                              {s.isPaid && <CheckCircle2 className="w-3 h-3" />}
-                              <span>{s.personName}: {formatDisplayMoney(s.amount, currency, privacyMode)}</span>
-                            </button>
-                          ))}
+                        <div className="mt-2.5 pl-13 flex flex-wrap items-center gap-1.5">
+                          {tx.splits.map((s) => {
+                            const remindKey = `${tx._id}_${s._id}`;
+                            const isReminding = activeRemindKey === remindKey;
+                            const { whatsappUrl } = buildSplitReminder(tx, s);
+                            return (
+                              <div key={s._id} className="inline-flex items-center gap-1 flex-wrap">
+                                <button
+                                  type="button"
+                                  onClick={() => toggleSplitPaid(tx._id, s._id)}
+                                  className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border transition ${
+                                    s.isPaid
+                                      ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300 line-through opacity-75'
+                                      : 'bg-amber-500/10 border-amber-500/30 text-amber-700 dark:text-amber-300'
+                                  }`}
+                                  title="Click to toggle settled status"
+                                >
+                                  {s.isPaid && <CheckCircle2 className="w-3 h-3" />}
+                                  <span>{s.personName}: {formatDisplayMoney(s.amount, currency, privacyMode)}</span>
+                                </button>
+                                {!s.isPaid && !isReminding && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      haptic.light();
+                                      setActiveRemindKey(remindKey);
+                                    }}
+                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 transition"
+                                    title={`Remind ${s.personName}`}
+                                  >
+                                    <MessageCircle className="w-3 h-3" />
+                                    <span>Remind</span>
+                                  </button>
+                                )}
+                                {!s.isPaid && isReminding && (
+                                  <div className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 shadow-xs">
+                                    <a
+                                      href={whatsappUrl}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      onClick={() => {
+                                        haptic.tap();
+                                        setActiveRemindKey(null);
+                                      }}
+                                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-semibold hover:bg-emerald-700"
+                                    >
+                                      <MessageCircle className="w-2.5 h-2.5" />
+                                      WhatsApp
+                                    </a>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleCopyReminder(tx, s)}
+                                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 text-[10px] font-semibold hover:bg-zinc-200 dark:hover:bg-zinc-700"
+                                    >
+                                      <Copy className="w-2.5 h-2.5" />
+                                      Copy{user?.upiId ? ' UPI' : ''}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setActiveRemindKey(null)}
+                                      aria-label="Close reminder"
+                                      className="p-0.5 text-zinc-400 hover:text-zinc-700"
+                                    >
+                                      <X className="w-3 h-3" />
+                                    </button>
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
                         </div>
                       )}
                     </div>

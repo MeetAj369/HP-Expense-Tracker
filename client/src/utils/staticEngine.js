@@ -1,6 +1,13 @@
 import { computeNextOccurrence, normalizeToMonthly, roundMoney } from './staticFinanceMath';
 
 const DB_KEY = 'hp_workspace_db_v1';
+const PREVIEW_DB_KEY = 'hp_preview_sandbox_db_v1';
+
+function getActiveDbKey() {
+  return typeof localStorage !== 'undefined' && localStorage.getItem('hp_guest_preview') === '1'
+    ? PREVIEW_DB_KEY
+    : DB_KEY;
+}
 
 function daysAgoIso(n) {
   const d = new Date();
@@ -70,6 +77,7 @@ function buildSeedDb() {
     themePreference: localStorage.getItem('hp_theme_pref') || 'system',
     profilePhoto: '',
     avatarPreset: 'emerald',
+    upiId: '',
     dailyReminder: { enabled: false, time: '21:00' },
     brandSettings: {
       appName: 'HP',
@@ -168,17 +176,34 @@ function buildSeedDb() {
 }
 
 function getDb() {
+  const key = getActiveDbKey();
   try {
-    const raw = localStorage.getItem(DB_KEY);
+    const raw = localStorage.getItem(key);
     if (raw) return JSON.parse(raw);
   } catch {}
   const seeded = buildSeedDb();
-  localStorage.setItem(DB_KEY, JSON.stringify(seeded));
+  if (key === PREVIEW_DB_KEY) seeded.user.isPreview = true;
+  localStorage.setItem(key, JSON.stringify(seeded));
   return seeded;
 }
 
 function saveDb(db) {
-  localStorage.setItem(DB_KEY, JSON.stringify(db));
+  localStorage.setItem(getActiveDbKey(), JSON.stringify(db));
+}
+
+export function resetPreviewSandboxDb() {
+  const seeded = buildSeedDb();
+  seeded.user.name = 'Guest Explorer';
+  seeded.user.email = 'preview@hp-tracker.app';
+  seeded.user.isPreview = true;
+  localStorage.setItem(PREVIEW_DB_KEY, JSON.stringify(seeded));
+  return seeded.user;
+}
+
+export function clearPreviewSandboxDb() {
+  try {
+    localStorage.removeItem(PREVIEW_DB_KEY);
+  } catch {}
 }
 
 function populateTx(tx, db) {

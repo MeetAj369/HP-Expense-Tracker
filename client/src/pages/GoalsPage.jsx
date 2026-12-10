@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Plus, Trash2, Target, CheckCircle2, Sparkles } from 'lucide-react';
+import { Plus, Trash2, Target, CheckCircle2, Sparkles, Share2 } from 'lucide-react';
 import DynamicIcon from '../components/DynamicIcon';
 import ConfirmModal from '../components/ConfirmModal';
 import { useAuth } from '../context/AuthContext';
@@ -8,6 +8,8 @@ import { useToast } from '../context/ToastContext';
 import { apiFetch } from '../utils/api';
 import { getCachedUrl, setCachedUrl } from '../utils/metaCache';
 import { formatDisplayMoney } from '../utils/format';
+import { haptic } from '../utils/haptics';
+import { shareGoalMilestone } from '../utils/shareMilestone';
 
 export default function GoalsPage() {
   const { user } = useAuth();
@@ -94,6 +96,7 @@ export default function GoalsPage() {
         body: { amount: Number(depositAmt) },
       });
       toast.success('Savings added!');
+      haptic.success();
       setDepositTarget(null);
       setDepositAmt('');
       loadGoals();
@@ -116,6 +119,24 @@ export default function GoalsPage() {
       toast.error(err.message || 'Delete failed');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleShareMilestone = async (goal, pct) => {
+    haptic.tap();
+    const res = await shareGoalMilestone(goal, {
+      userName: user?.name || '',
+      currency,
+      pct,
+    });
+    if (res.method === 'share') {
+      haptic.success();
+      toast.success('Milestone card shared!');
+    } else if (res.method === 'download') {
+      haptic.success();
+      toast.success('Milestone card downloaded & caption copied!');
+    } else if (res.method === 'copy') {
+      toast.success('Milestone summary copied!');
     }
   };
 
@@ -211,7 +232,25 @@ export default function GoalsPage() {
           {goals.map((g) => {
             const pct = g.targetAmount > 0 ? Math.min(100, Math.round((g.currentAmount / g.targetAmount) * 100)) : 0;
             const done = g.currentAmount >= g.targetAmount;
-            return (
+            const handleShareMilestone = async (goal, pct) => {
+    haptic.tap();
+    const res = await shareGoalMilestone(goal, {
+      userName: user?.name || '',
+      currency,
+      pct,
+    });
+    if (res.method === 'share') {
+      haptic.success();
+      toast.success('Milestone card shared!');
+    } else if (res.method === 'download') {
+      haptic.success();
+      toast.success('Milestone card downloaded & caption copied!');
+    } else if (res.method === 'copy') {
+      toast.success('Milestone summary copied!');
+    }
+  };
+
+  return (
               <div key={g._id} className="rounded-3xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800 p-5 flex flex-col justify-between">
                 <div>
                   <div className="flex items-start justify-between gap-2 mb-4">
@@ -272,6 +311,15 @@ export default function GoalsPage() {
                     className="flex-1 py-2 rounded-xl hp-accent-soft hover:opacity-90 text-xs font-semibold transition"
                   >
                     + Add Savings
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleShareMilestone(g, pct)}
+                    title="Share goal milestone card"
+                    aria-label={`Share ${g.name} milestone`}
+                    className="p-2 rounded-xl border border-zinc-200 dark:border-zinc-800 text-zinc-500 hover:text-emerald-600 hover:border-emerald-500/40 transition"
+                  >
+                    <Share2 className="w-4 h-4" />
                   </button>
                   <button
                     type="button"

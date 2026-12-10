@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Eye, EyeOff, ArrowRight, ShieldCheck, Zap, Wallet, TrendingUp, Sun, Moon } from 'lucide-react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Eye, EyeOff, ArrowRight, ShieldCheck, Zap, Wallet, TrendingUp, Sun, Moon, Sparkles } from 'lucide-react';
 import BrandLogo from '../components/BrandLogo';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -8,9 +8,12 @@ import { useToast } from '../context/ToastContext';
 import { apiFetch } from '../utils/api';
 import { getSystemIcon, useDeviceType } from '../utils/device';
 import { CURRENCY_OPTIONS } from '../utils/format';
+import { haptic } from '../utils/haptics';
 
 export default function AuthPage() {
-  const [mode, setMode] = useState('login');
+  const [searchParams] = useSearchParams();
+  const initialTab = searchParams.get('tab') === 'register' ? 'register' : 'login';
+  const [mode, setMode] = useState(initialTab);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -20,7 +23,7 @@ export default function AuthPage() {
   const [slowNotice, setSlowNotice] = useState(false);
   const [error, setError] = useState('');
 
-  const { login, register } = useAuth();
+  const { login, register, enterPreview } = useAuth();
   const { themePreference, setThemePreference } = useTheme();
   const deviceType = useDeviceType();
   const isMobileView = deviceType === 'mobile';
@@ -28,10 +31,26 @@ export default function AuthPage() {
   const toast = useToast();
   const navigate = useNavigate();
 
+  // Keep URL ?tab=register synced if navigated from Preview banner
+  useEffect(() => {
+    const tab = searchParams.get('tab');
+    if (tab === 'register' || tab === 'login') {
+      setMode(tab);
+      setError('');
+    }
+  }, [searchParams]);
+
   // Quietly wake backend server while user enters credentials
   useEffect(() => {
     apiFetch('/api/health').catch(() => {});
   }, []);
+
+  const handleEnterPreview = () => {
+    haptic.tap();
+    enterPreview();
+    toast.info('Preview Mode — explore freely with sample data!');
+    navigate('/');
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -239,6 +258,17 @@ export default function AuthPage() {
                     Connecting to server (first request after idle may take ~30s)...
                   </p>
                 )}
+
+                <div className="pt-2 border-t border-zinc-100 dark:border-zinc-800/80">
+                  <button
+                    type="button"
+                    onClick={handleEnterPreview}
+                    className="w-full py-2.5 px-3 rounded-xl border border-zinc-200 dark:border-zinc-700/80 bg-zinc-50/80 dark:bg-zinc-900/70 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200 font-semibold text-xs flex items-center justify-center gap-2 transition"
+                  >
+                    <Sparkles className="w-3.5 h-3.5 text-emerald-500" />
+                    <span>Try Live Preview (No Sign-Up)</span>
+                  </button>
+                </div>
               </form>
             </div>
           </div>

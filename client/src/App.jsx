@@ -4,6 +4,8 @@ import { ThemeProvider } from './context/ThemeContext';
 import { ToastProvider } from './context/ToastContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import AppShell from './components/AppShell';
+import AppLockOverlay from './components/AppLockOverlay';
+import { hasAppPin, isAppSessionUnlocked, lockAppSession, removeAppPin } from './utils/appLock';
 
 import AuthPage from './pages/AuthPage';
 import DashboardPage from './pages/DashboardPage';
@@ -70,7 +72,19 @@ function RouteFallback() {
 }
 
 function ProtectedRoutes() {
-  const { user, loading } = useAuth();
+  const { user, loading, logout } = useAuth();
+  const [, setLockTick] = React.useState(0);
+
+  useEffect(() => {
+    const onLockNow = () => {
+      if (user?.id && hasAppPin(user.id)) {
+        lockAppSession(user.id);
+        setLockTick((t) => t + 1);
+      }
+    };
+    window.addEventListener('hp-app-lock-trigger', onLockNow);
+    return () => window.removeEventListener('hp-app-lock-trigger', onLockNow);
+  }, [user?.id]);
 
   useEffect(() => {
     if (!user) return undefined;
@@ -96,6 +110,23 @@ function ProtectedRoutes() {
         <Route path="/login" element={<AuthPage />} />
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
+    );
+  }
+
+  const isPinLocked = Boolean(
+    user?.id && !user?.isPreview && hasAppPin(user.id) && !isAppSessionUnlocked(user.id)
+  );
+
+  if (isPinLocked) {
+    return (
+      <AppLockOverlay
+        user={user}
+        onUnlock={() => setLockTick((t) => t + 1)}
+        onForgotSignOut={() => {
+          removeAppPin(user?.id);
+          logout();
+        }}
+      />
     );
   }
 

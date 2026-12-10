@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { apiFetch, getStoredToken, setStoredToken } from '../utils/api';
+import { apiFetch, getStoredToken, isPreviewMode, setPreviewMode, setStoredToken } from '../utils/api';
 import { clearScopedCache, prefetchWorkspace } from '../utils/metaCache';
 import { installAudioUnlock, isSoundEnabledLocally, playNotificationChime, pushDeviceNotification } from '../utils/notify';
 import { clearOfflineQueue, getOfflineQueue } from '../utils/offlineQueue';
@@ -28,6 +28,7 @@ export function AuthProvider({ children }) {
   const [isOnline, setIsOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
   const [pendingOfflineCount, setPendingOfflineCount] = useState(() => getOfflineQueue().length);
   const [installPromptEvent, setInstallPromptEvent] = useState(null);
+  const [previewMode, setPreviewModeState] = useState(() => isPreviewMode());
   const { setThemePreference } = useTheme();
   const toast = useToast();
 
@@ -71,6 +72,8 @@ export function AuthProvider({ children }) {
       setDbInfo(res.data.db || null);
     } catch (err) {
       if (err.status === 401) {
+        setPreviewMode(false);
+        setPreviewModeState(false);
         setStoredToken('');
         localStorage.removeItem(USER_CACHE_KEY);
         clearScopedCache();
@@ -209,7 +212,18 @@ export function AuthProvider({ children }) {
     return () => clearInterval(timer);
   }, [user?.dailyReminder?.enabled, user?.dailyReminder?.time, user?.id]);
 
+  const enterPreview = () => {
+    clearScopedCache();
+    const previewUser = setPreviewMode(true, { resetData: true });
+    setPreviewModeState(true);
+    setStoredToken('hp_preview_token');
+    applyUserState(previewUser);
+    return previewUser;
+  };
+
   const login = async (email, password) => {
+    setPreviewMode(false);
+    setPreviewModeState(false);
     const res = await apiFetch('/api/auth/login', {
       method: 'POST',
       body: { email, password },
@@ -221,6 +235,8 @@ export function AuthProvider({ children }) {
   };
 
   const register = async (payload) => {
+    setPreviewMode(false);
+    setPreviewModeState(false);
     const res = await apiFetch('/api/auth/register', {
       method: 'POST',
       body: payload,
@@ -232,6 +248,8 @@ export function AuthProvider({ children }) {
   };
 
   const logout = () => {
+    setPreviewMode(false);
+    setPreviewModeState(false);
     setStoredToken('');
     localStorage.removeItem(USER_CACHE_KEY);
     clearScopedCache();
@@ -264,6 +282,8 @@ export function AuthProvider({ children }) {
         syncOfflineQueue,
         canInstallPwa: Boolean(installPromptEvent),
         promptPwaInstall,
+        isPreview: Boolean(previewMode || user?.isPreview),
+        enterPreview,
         login,
         register,
         logout,

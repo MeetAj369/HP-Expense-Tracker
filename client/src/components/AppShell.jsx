@@ -48,6 +48,7 @@ export default function AppShell({ children }) {
   const {
     user,
     setUser,
+    isPreview,
     logout,
     unreadNotifications,
     setUnreadNotifications,
@@ -550,6 +551,37 @@ export default function AppShell({ children }) {
               </div>
             </div>
           </header>
+        )}
+
+        {/* Guest Live Preview Banner */}
+        {isPreview && (
+          <div className="px-3.5 sm:px-6 lg:px-8 py-2 bg-emerald-600 text-white text-xs flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <Sparkles className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate font-medium">
+                Live Preview Mode (Sample Data) — changes stay local until you sign up.
+              </span>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  logout();
+                  navigate('/login?tab=register');
+                }}
+                className="px-2.5 py-1 rounded-lg bg-white text-emerald-700 font-bold text-[11px] hover:bg-emerald-50 transition"
+              >
+                Create Free Account
+              </button>
+              <button
+                type="button"
+                onClick={logout}
+                className="px-2 py-1 rounded-lg bg-emerald-700/70 hover:bg-emerald-800 text-white text-[11px] font-semibold transition"
+              >
+                Exit
+              </button>
+            </div>
+          </div>
         )}
 
         {/* Main View */}

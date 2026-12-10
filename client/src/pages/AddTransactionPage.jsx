@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  ChevronLeft, Trash2, Sparkles, Users, Image as ImageIcon, Plus, X, ChevronDown, Check
+  ChevronLeft, Trash2, Sparkles, Users, Image as ImageIcon, Plus, X, ChevronDown, Check, ClipboardPaste
 } from 'lucide-react';
 import DynamicIcon from '../components/DynamicIcon';
 import ConfirmModal from '../components/ConfirmModal';
@@ -12,7 +12,8 @@ import { apiFetch } from '../utils/api';
 import { getCachedData, setCachedData } from '../utils/metaCache';
 import { unlockNotificationAudio } from '../utils/notify';
 import { getCurrencyMeta, toInputDate } from '../utils/format';
-import { parseQuickEntry } from '../utils/nlpParser';
+import { haptic } from '../utils/haptics';
+import { parseBankSms, parseQuickEntry } from '../utils/nlpParser';
 import { enqueueOfflineTransaction } from '../utils/offlineQueue';
 
 export default function AddTransactionPage() {
@@ -69,6 +70,8 @@ export default function AddTransactionPage() {
   const [showAllCategories, setShowAllCategories] = useState(false);
   const [showAllPaymentMethods, setShowAllPaymentMethods] = useState(false);
   const [showExtras, setShowExtras] = useState(Boolean(initialQuickParam));
+  const [showSmsBox, setShowSmsBox] = useState(false);
+  const [smsText, setSmsText] = useState('');
 
   const [quickText, setQuickText] = useState(initialQuickParam || '');
   const [pageTitle, setPageTitle] = useState('Add Transaction');
@@ -216,9 +219,8 @@ export default function AddTransactionPage() {
     }
   };
 
-  const handleQuickFill = () => {
-    const parsed = parseQuickEntry(quickText, { categories, paymentMethods, accounts });
-    if (!parsed) return;
+  const applyParsedFields = (parsed, sourceLabel = 'Quick Fill') => {
+    if (!parsed) return false;
     setType(parsed.type);
     if (parsed.amount) setAmount(parsed.amount);
     if (parsed.categoryId) setCategoryId(parsed.categoryId);
@@ -227,7 +229,45 @@ export default function AddTransactionPage() {
     if (parsed.transactionDate) setTransactionDate(parsed.transactionDate);
     if (parsed.title) setTitle(parsed.title);
     if (parsed.merchant) setMerchant(parsed.merchant);
-    toast.info('Form filled — check details & tap Save');
+    haptic.success();
+    toast.success(`${sourceLabel}: filled details — check & tap Save`);
+    return true;
+  };
+
+  const handleQuickFill = () => {
+    const parsed = parseQuickEntry(quickText, { categories, paymentMethods, accounts });
+    if (parsed) applyParsedFields(parsed, 'Smart Fill');
+  };
+
+  const handleParseSmsText = (rawText) => {
+    const clean = String(rawText || '').trim();
+    if (!clean) return;
+    const parsed = parseBankSms(clean, { categories, paymentMethods, accounts });
+    if (!parsed?.amount && !parsed?.merchant) {
+      haptic.error();
+      toast.error('Could not find an amount in that SMS — try typing it cleanly.');
+      return;
+    }
+    applyParsedFields(parsed, 'Bank / UPI SMS');
+    setShowSmsBox(false);
+    setSmsText('');
+  };
+
+  const handlePasteSmsButton = async () => {
+    haptic.tap();
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.readText) {
+      try {
+        const clip = await navigator.clipboard.readText();
+        const parsed = clip && parseBankSms(clip, { categories, paymentMethods, accounts });
+        if (parsed?.amount) {
+          applyParsedFields(parsed, 'Clipboard SMS');
+          return;
+        }
+      } catch {
+        // clipboard permission denied -> open inline paste box below
+      }
+    }
+    setShowSmsBox((v) => !v);
   };
 
   const handleReceiptChange = (e) => {
@@ -308,6 +348,7 @@ export default function AddTransactionPage() {
       window.dispatchEvent(new Event('hp-data-updated'));
 
       if (addAnother && !editId) {
+        haptic.success();
         setAmount('');
         setTitle('');
         setMerchant('');
@@ -321,6 +362,7 @@ export default function AddTransactionPage() {
         window.scrollTo({ top: 0, behavior: 'smooth' });
         setTimeout(() => amountInputRef.current?.focus(), 80);
       } else {
+        haptic.success();
         goBackSafely();
       }
     } catch (err) {
@@ -387,7 +429,7 @@ export default function AddTransactionPage() {
       </div>
 
       {/* Type Selector: Expense / Income / Transfer */}
-      <div className="grid grid-cols-3 p-1 rounded-2xl bg-zinc-200/70 dark:bg-zinc-900 mb-5">
+      <div className="grid grid-cols-3 p-1 rounded-2xl bg-zinc-200/70 dark:bg-zinc-900 mb-3">
         {[
           { id: 'expense', label: 'Expense', activeCls: 'text-rose-600 dark:text-rose-400' },
           { id: 'income', label: 'Income', activeCls: 'text-emerald-600 dark:text-emerald-400' },
@@ -397,6 +439,7 @@ export default function AddTransactionPage() {
             key={t.id}
             type="button"
             onClick={() => {
+              haptic.light();
               setType(t.id);
               if (t.id !== type) {
                 setCategoryId('');
@@ -414,6 +457,50 @@ export default function AddTransactionPage() {
           </button>
         ))}
       </div>
+
+      {/* Paste Bank / UPI SMS Shortcut */}
+      {!editId && (
+        <div className="mb-4">
+          <div className="flex items-center justify-end">
+            <button
+              type="button"
+              onClick={handlePasteSmsButton}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/8 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/15 text-xs font-semibold transition"
+            >
+              <ClipboardPaste className="w-3.5 h-3.5" />
+              <span>Paste Bank / UPI SMS</span>
+            </button>
+          </div>
+          {showSmsBox && (
+            <div className="mt-2 p-3 rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 space-y-2">
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  autoFocus
+                  value={smsText}
+                  onChange={(e) => setSmsText(e.target.value)}
+                  onPaste={(e) => {
+                    const pasted = e.clipboardData?.getData('text');
+                    if (pasted) {
+                      e.preventDefault();
+                      handleParseSmsText(pasted);
+                    }
+                  }}
+                  placeholder='Paste e.g. "Rs.450 debited via UPI to Swiggy"'
+                  className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+                <button
+                  type="button"
+                  onClick={() => handleParseSmsText(smsText)}
+                  className="px-3.5 py-2 rounded-xl hp-accent-btn text-xs font-semibold shrink-0"
+                >
+                  Auto-Fill
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="space-y-5">
         {/* Amount */}

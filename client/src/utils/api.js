@@ -1,6 +1,7 @@
-import { getStaticExportBlob, handleStaticRequest } from './staticEngine';
+import { clearPreviewSandboxDb, getStaticExportBlob, handleStaticRequest, resetPreviewSandboxDb } from './staticEngine';
 
 const TOKEN_KEY = 'hp_auth_token';
+const PREVIEW_KEY = 'hp_guest_preview';
 const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 const isGithubPages = typeof window !== 'undefined' && window.location.hostname.endsWith('github.io');
 let forceStatic =
@@ -9,6 +10,25 @@ let forceStatic =
 
 export function isStaticMode() {
   return forceStatic;
+}
+
+export function isPreviewMode() {
+  return typeof localStorage !== 'undefined' && localStorage.getItem(PREVIEW_KEY) === '1';
+}
+
+export function setPreviewMode(enabled, { resetData = false } = {}) {
+  try {
+    if (enabled) {
+      localStorage.setItem(PREVIEW_KEY, '1');
+      if (resetData) return resetPreviewSandboxDb();
+    } else {
+      localStorage.removeItem(PREVIEW_KEY);
+      clearPreviewSandboxDb();
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return null;
 }
 
 export function getStoredToken() {
@@ -21,7 +41,7 @@ export function setStoredToken(token) {
 }
 
 export async function apiFetch(url, options = {}) {
-  if (forceStatic) {
+  if (forceStatic || isPreviewMode()) {
     const res = await handleStaticRequest(url, options);
     if (typeof window !== 'undefined' && Array.isArray(res?.notifications) && res.notifications.length > 0) {
       window.dispatchEvent(new CustomEvent('hp-notifications-arrived', { detail: res.notifications }));
@@ -80,7 +100,7 @@ export async function apiFetch(url, options = {}) {
 
 export async function downloadExportFile(format, filename) {
   let blob;
-  if (forceStatic) {
+  if (forceStatic || isPreviewMode()) {
     blob = getStaticExportBlob(format);
   } else {
     const res = await fetch(`${API_BASE}/api/transactions/export/${format}`, {
