@@ -5,7 +5,13 @@ import { ToastProvider } from './context/ToastContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import AppShell from './components/AppShell';
 import AppLockOverlay from './components/AppLockOverlay';
-import { hasAppPin, isAppSessionUnlocked, lockAppSession, removeAppPin } from './utils/appLock';
+import {
+  isAppLockConfigured,
+  isAppSessionUnlocked,
+  lockAppSession,
+  removeAppPin,
+  removeBiometricLock,
+} from './utils/appLock';
 
 import AuthPage from './pages/AuthPage';
 import DashboardPage from './pages/DashboardPage';
@@ -77,7 +83,7 @@ function ProtectedRoutes() {
 
   useEffect(() => {
     const onLockNow = () => {
-      if (user?.id && hasAppPin(user.id)) {
+      if (user?.id && isAppLockConfigured(user.id)) {
         lockAppSession(user.id);
         setLockTick((t) => t + 1);
       }
@@ -114,7 +120,7 @@ function ProtectedRoutes() {
   }
 
   const isPinLocked = Boolean(
-    user?.id && !user?.isPreview && hasAppPin(user.id) && !isAppSessionUnlocked(user.id)
+    user?.id && !user?.isPreview && isAppLockConfigured(user.id) && !isAppSessionUnlocked(user.id)
   );
 
   if (isPinLocked) {
@@ -124,6 +130,7 @@ function ProtectedRoutes() {
         onUnlock={() => setLockTick((t) => t + 1)}
         onForgotSignOut={() => {
           removeAppPin(user?.id);
+          removeBiometricLock(user?.id);
           logout();
         }}
       />

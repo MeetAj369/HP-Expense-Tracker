@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   Sun, Moon, Download, Upload, Shield, AlertTriangle,
-  ChevronDown, Bell, CheckCircle2, RefreshCw, LogOut, Smartphone, Sparkles, Volume2, Lock
+  ChevronDown, Bell, CheckCircle2, RefreshCw, LogOut, Smartphone, Sparkles, Volume2, Lock, Fingerprint, ScanFace
 } from 'lucide-react';
 import ConfirmModal from '../components/ConfirmModal';
 import ProfilePhotoEditor from '../components/ProfilePhotoEditor';
@@ -10,7 +10,16 @@ import { ACCENT_PALETTES, useTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
 import { apiFetch, downloadExportFile } from '../utils/api';
 import { CURRENCY_OPTIONS } from '../utils/format';
-import { hasAppPin, removeAppPin, setAppPin } from '../utils/appLock';
+import {
+  enrollBiometricLock,
+  getBiometricLabel,
+  hasAppPin,
+  hasBiometricLock,
+  isBiometricSupported,
+  removeAppPin,
+  removeBiometricLock,
+  setAppPin,
+} from '../utils/appLock';
 import { haptic, isHapticsEnabled, setHapticsEnabled } from '../utils/haptics';
 import { getSystemIcon, isIosDevice, isStandalonePwa, useDeviceType } from '../utils/device';
 import {
@@ -40,11 +49,26 @@ export default function SettingsPage() {
   const [currency, setCurrency] = useState(user?.currency || 'INR');
   const [upiId, setUpiId] = useState(user?.upiId || '');
 
-  // App Lock PIN & Tactile Haptics (Device-local)
+  // App Lock PIN, Biometrics & Tactile Haptics (Device-local)
   const [pinEnabled, setPinEnabled] = useState(() => hasAppPin(user?.id));
+  const [bioEnabled, setBioEnabled] = useState(() => hasBiometricLock(user?.id));
+  const [bioSupported, setBioSupported] = useState(false);
+  const [enrollingBio, setEnrollingBio] = useState(false);
+  const bioLabel = getBiometricLabel();
+  const BioIcon = isIos ? ScanFace : Fingerprint;
   const [showPinForm, setShowPinForm] = useState(false);
   const [pinInput, setPinInput] = useState('');
   const [hapticsEnabled, setHapticsOnState] = useState(isHapticsEnabled);
+
+  useEffect(() => {
+    let active = true;
+    isBiometricSupported().then((ok) => {
+      if (active) setBioSupported(Boolean(ok));
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Reminder & Notification Studio
   const [reminderEnabled, setReminderEnabled] = useState(Boolean(user?.dailyReminder?.enabled));
@@ -615,25 +639,31 @@ export default function SettingsPage() {
         </p>
       </section>
 
-      {/* Security: 4-Digit App Lock PIN & Tactile Haptics */}
+      {/* Security: 4-Digit App Lock PIN, Per-Device Biometrics & Tactile Haptics */}
       {!user?.isPreview && (
         <section className="rounded-3xl bg-white dark:bg-[#121217] border border-zinc-200 dark:border-zinc-800 p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Lock className="w-4 h-4 text-emerald-600" />
               <div>
-                <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-500">App Lock PIN &amp; Haptics</h2>
+                <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-500">App Lock, Biometrics &amp; Haptics</h2>
                 <p className="text-xs text-zinc-400 mt-0.5">
-                  Protect balances on this device with a 4-digit PIN and light mobile touch vibrations.
+                  Lock balances per device with a 4-digit PIN, {bioLabel}, and light touch vibrations.
                 </p>
               </div>
             </div>
             <span className={`px-2.5 py-1 rounded-full text-[11px] font-semibold ${
-              pinEnabled
+              pinEnabled || bioEnabled
                 ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
                 : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500'
             }`}>
-              {pinEnabled ? 'PIN Active' : 'Unlocked'}
+              {pinEnabled && bioEnabled
+                ? 'PIN + Biometrics'
+                : bioEnabled
+                  ? 'Biometrics Active'
+                  : pinEnabled
+                    ? 'PIN Active'
+                    : 'Unlocked'}
             </span>
           </div>
 
@@ -649,32 +679,76 @@ export default function SettingsPage() {
             >
               {pinEnabled ? 'Change 4-Digit PIN' : 'Enable 4-Digit PIN'}
             </button>
+
+            {bioSupported && !bioEnabled && (
+              <button
+                type="button"
+                disabled={enrollingBio}
+                onClick={async () => {
+                  haptic.tap();
+                  setEnrollingBio(true);
+                  try {
+                    const enrolledLabel = await enrollBiometricLock(user);
+                    setBioEnabled(true);
+                    haptic.success();
+                    toast.success(`${enrolledLabel} enabled on this device!`);
+                  } catch (err) {
+                    haptic.error();
+                    toast.error(err.message || 'Biometric setup failed');
+                  } finally {
+                    setEnrollingBio(false);
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 text-xs font-semibold transition disabled:opacity-60"
+              >
+                <BioIcon className="w-3.5 h-3.5" />
+                <span>{enrollingBio ? 'Verify on device...' : `Enable ${bioLabel}`}</span>
+              </button>
+            )}
+
+            {bioEnabled && (
+              <button
+                type="button"
+                onClick={() => {
+                  removeBiometricLock(user?.id);
+                  setBioEnabled(false);
+                  haptic.tap();
+                  toast.info(`${bioLabel} removed on this device`);
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs font-semibold hover:bg-rose-500/10 transition"
+              >
+                <BioIcon className="w-3.5 h-3.5" />
+                <span>Remove {bioLabel}</span>
+              </button>
+            )}
+
+            {(pinEnabled || bioEnabled) && (
+              <button
+                type="button"
+                onClick={() => {
+                  haptic.tap();
+                  window.dispatchEvent(new Event('hp-app-lock-trigger'));
+                }}
+                className="px-3.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 text-xs font-semibold hover:bg-zinc-50 dark:hover:bg-zinc-900 transition"
+              >
+                Lock App Now
+              </button>
+            )}
+
             {pinEnabled && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => {
-                    haptic.tap();
-                    window.dispatchEvent(new Event('hp-app-lock-trigger'));
-                  }}
-                  className="px-3.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 text-xs font-semibold hover:bg-zinc-50 dark:hover:bg-zinc-900 transition"
-                >
-                  Lock App Now
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    removeAppPin(user?.id);
-                    setPinEnabled(false);
-                    setShowPinForm(false);
-                    haptic.tap();
-                    toast.info('App Lock PIN removed on this device');
-                  }}
-                  className="px-3.5 py-2 rounded-xl border border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs font-semibold hover:bg-rose-500/10 transition"
-                >
-                  Remove PIN
-                </button>
-              </>
+              <button
+                type="button"
+                onClick={() => {
+                  removeAppPin(user?.id);
+                  setPinEnabled(false);
+                  setShowPinForm(false);
+                  haptic.tap();
+                  toast.info('App Lock PIN removed on this device');
+                }}
+                className="px-3.5 py-2 rounded-xl border border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs font-semibold hover:bg-rose-500/10 transition"
+              >
+                Remove PIN
+              </button>
             )}
 
             <button
@@ -695,6 +769,15 @@ export default function SettingsPage() {
               Haptics: {hapticsEnabled ? 'On' : 'Off'}
             </button>
           </div>
+
+          {!bioSupported && (
+            <p className="text-[11px] text-zinc-400 flex items-center gap-1.5">
+              <BioIcon className="w-3.5 h-3.5 shrink-0" />
+              <span>
+                Hardware biometrics ({bioLabel}) automatically appear here when opened on a phone or laptop with a registered device lock.
+              </span>
+            </p>
+          )}
 
           {showPinForm && (
             <form
