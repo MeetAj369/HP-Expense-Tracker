@@ -12,7 +12,7 @@ const pmSchema = z.object({
   aliases: z.array(z.string()).optional(),
 });
 
-const PRIORITY_ORDER = ['UPI', 'Cash', 'Debit Card', 'Credit Card', 'Bank Transfer', 'Net Banking', 'Mobile Wallet', 'Auto Debit', 'Cheque', 'Other'];
+const PRIORITY_ORDER = ['UPI', 'Credit Card UPI', 'Cash', 'Debit Card', 'Credit Card', 'Bank Transfer', 'Net Banking', 'Mobile Wallet', 'Auto Debit', 'Cheque', 'Other'];
 
 router.get('/', async (req, res, next) => {
   try {

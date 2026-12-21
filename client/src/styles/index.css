@@ -96,8 +96,10 @@
     max-width: 100%;
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
-    touch-action: pan-x pan-y;
-    overscroll-behavior-y: contain;
+    touch-action: pan-y;
+    overscroll-behavior: none;
+    -webkit-user-select: none;
+    user-select: none;
   }
 
   html.dark {
@@ -111,8 +113,27 @@
     background-color: var(--hp-bg);
     color: var(--hp-text);
     -webkit-tap-highlight-color: transparent;
-    touch-action: pan-x pan-y;
-    overscroll-behavior-y: contain;
+    touch-action: pan-y;
+    overscroll-behavior: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  /* Lock images, SVGs, links, buttons & chrome against accidental browser dragging */
+  img,
+  svg,
+  a,
+  button,
+  header,
+  nav,
+  aside,
+  label,
+  [role='button'],
+  [role='switch'],
+  [role='radio'] {
+    -webkit-user-drag: none;
+    user-drag: none;
+    -webkit-touch-callout: none;
   }
 
   button,
@@ -131,7 +152,13 @@
   }
 
   input,
-  textarea {
+  textarea,
+  [contenteditable='true'],
+  .selectable-text,
+  table td,
+  table th,
+  pre,
+  code {
     -webkit-user-select: text;
     user-select: text;
   }

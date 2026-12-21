@@ -36,6 +36,19 @@ if (typeof document !== 'undefined') {
     { passive: false }
   );
 
+  // Lock accidental drag-and-drop on images, SVGs, cards, links & UI chrome
+  document.addEventListener(
+    'dragstart',
+    (e) => {
+      const target = e.target;
+      if (target && typeof target.closest === 'function' && target.closest('[data-allow-drag="true"]')) {
+        return;
+      }
+      e.preventDefault();
+    },
+    true
+  );
+
   document.addEventListener(
     'touchmove',
     (e) => {

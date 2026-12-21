@@ -98,21 +98,31 @@ export async function apiFetch(url, options = {}) {
   }
 }
 
-export async function downloadExportFile(format, filename) {
+export function triggerBlobDownload(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.rel = 'noopener';
+  a.style.display = 'none';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  // Delay revoke so Android Chrome, iOS Safari & standalone PWAs finish reading the blob
+  setTimeout(() => URL.revokeObjectURL(url), 15_000);
+}
+
+export async function downloadExportFile(format, filename, { year = null } = {}) {
   let blob;
   if (forceStatic || isPreviewMode()) {
-    blob = getStaticExportBlob(format);
+    blob = getStaticExportBlob(format, { year });
   } else {
-    const res = await fetch(`${API_BASE}/api/transactions/export/${format}`, {
+    const qs = year ? `?year=${encodeURIComponent(year)}` : '';
+    const res = await fetch(`${API_BASE}/api/transactions/export/${format}${qs}`, {
       headers: { Authorization: `Bearer ${getStoredToken()}` },
     });
     if (!res.ok) throw new Error('Export failed');
     blob = await res.blob();
   }
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
+  triggerBlobDownload(blob, filename);
 }

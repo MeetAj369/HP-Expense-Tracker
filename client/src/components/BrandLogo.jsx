@@ -50,6 +50,7 @@ export default function BrandLogo({
           <img
             src={logoSrc}
             alt="HP Personal Expense Tracker Logo"
+            draggable={false}
             style={{ width: `${size / 16}rem`, height: `${size / 16}rem`, objectFit: 'contain' }}
             onError={() => setImgFailed(true)}
           />

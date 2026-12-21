@@ -169,6 +169,102 @@ export async function pushDeviceNotification({ title, body, url = '/', tag }) {
   }
 }
 
+export function isWebPushSupported() {
+  return (
+    typeof window !== 'undefined' &&
+    'Notification' in window &&
+    'serviceWorker' in navigator &&
+    'PushManager' in window
+  );
+}
+
+function urlBase64ToUint8Array(base64String) {
+  const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const rawData = atob(base64);
+  const outputArray = new Uint8Array(rawData.length);
+  for (let i = 0; i < rawData.length; i += 1) {
+    outputArray[i] = rawData.charCodeAt(i);
+  }
+  return outputArray;
+}
+
+export function getUserTimezone() {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kolkata';
+  } catch {
+    return 'Asia/Kolkata';
+  }
+}
+
+export async function subscribeToWebPush(apiFetch) {
+  if (!isWebPushSupported()) return { ok: false, reason: 'unsupported' };
+  if (window.Notification.permission !== 'granted') {
+    const perm = await requestBrowserNotificationPermission();
+    if (perm !== 'granted') return { ok: false, reason: perm };
+  }
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const keyRes = await apiFetch('/api/users/push/public-key');
+    const publicKey = keyRes?.data?.publicKey;
+    if (!publicKey) return { ok: false, reason: 'no-server-key' };
+
+    let subscription = await reg.pushManager.getSubscription();
+    if (!subscription) {
+      subscription = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(publicKey),
+      });
+    }
+    const saveRes = await apiFetch('/api/users/push/subscribe', {
+      method: 'POST',
+      body: {
+        subscription: subscription.toJSON(),
+        timezone: getUserTimezone(),
+      },
+    });
+    setBrowserNotifsEnabledLocally(true);
+    return { ok: true, subscribedCount: saveRes?.data?.subscribedCount || 1 };
+  } catch (err) {
+    return { ok: false, reason: err?.message || 'subscribe-error' };
+  }
+}
+
+export async function unsubscribeFromWebPush(apiFetch) {
+  if (!isWebPushSupported()) return { ok: true };
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const subscription = await reg.pushManager.getSubscription();
+    if (subscription) {
+      const endpoint = subscription.endpoint;
+      await subscription.unsubscribe().catch(() => {});
+      await apiFetch('/api/users/push/subscribe', { method: 'DELETE', body: { endpoint } }).catch(() => {});
+    }
+    return { ok: true };
+  } catch {
+    return { ok: false };
+  }
+}
+
+export async function syncExistingPushSubscription(apiFetch) {
+  if (!isWebPushSupported()) return;
+  if (window.Notification.permission !== 'granted' || !isBrowserNotifsEnabledLocally()) return;
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const existing = await reg.pushManager.getSubscription();
+    if (existing) {
+      await apiFetch('/api/users/push/subscribe', {
+        method: 'POST',
+        body: { subscription: existing.toJSON(), timezone: getUserTimezone() },
+      });
+    } else {
+      await subscribeToWebPush(apiFetch);
+    }
+  } catch {
+    // non-blocking background sync
+  }
+}
+
 export function formatTimeAgo(dateStr) {
   if (!dateStr) return '';
   const diffSec = Math.max(0, Math.round((Date.now() - new Date(dateStr).getTime()) / 1000));

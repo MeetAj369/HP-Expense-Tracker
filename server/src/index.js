@@ -11,6 +11,7 @@ import rateLimit from 'express-rate-limit';
 import { connectDB, getDbStatus } from './config/db.js';
 import { runSeedIfNeeded } from './seed/seedData.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
+import { initWebPush, startWebPushScheduler } from './utils/webPushService.js';
 
 import authRoutes from './routes/auth.js';
 import dashboardRoutes from './routes/dashboard.js';
@@ -49,6 +50,7 @@ app.use(
   cors({
     origin: allowedOrigins,
     credentials: true,
+    exposedHeaders: ['Content-Disposition'],
   })
 );
 app.use(express.json({ limit: '6mb' }));
@@ -118,6 +120,8 @@ app.use(errorHandler);
 async function bootstrap() {
   await connectDB();
   await runSeedIfNeeded();
+  await initWebPush();
+  startWebPushScheduler();
   app.listen(PORT, () => {
     console.log(`[HP Server] WealthPulse API running on http://localhost:${PORT}`);
   });

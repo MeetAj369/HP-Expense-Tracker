@@ -54,6 +54,7 @@ const userSchema = new mongoose.Schema(
     dailyReminder: {
       enabled: { type: Boolean, default: false },
       time: { type: String, default: '21:00' },
+      timezone: { type: String, default: 'Asia/Kolkata' },
     },
     notificationPrefs: {
       funAlerts: { type: Boolean, default: true },

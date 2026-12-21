@@ -11,51 +11,64 @@ import Notification from '../models/Notification.js';
 import { applyTransactionBalance } from '../utils/financeHelpers.js';
 
 export const DEFAULT_CATEGORIES = [
-  { name: 'Food', type: 'expense', icon: 'utensils', color: '#ef4444', keywords: ['food', 'swiggy', 'zomato', 'dinner', 'lunch', 'breakfast', 'cafe', 'coffee', 'tea', 'pizza', 'burger', 'restaurant'] },
-  { name: 'Shopping', type: 'expense', icon: 'shopping-bag', color: '#8b5cf6', keywords: ['shopping', 'amazon', 'flipkart', 'myntra', 'clothes', 'shoes', 'mall'] },
-  { name: 'Transport', type: 'expense', icon: 'car', color: '#f97316', keywords: ['uber', 'ola', 'auto', 'metro', 'bus', 'train', 'cab', 'transport', 'taxi'] },
-  { name: 'Fuel', type: 'expense', icon: 'fuel', color: '#eab308', keywords: ['fuel', 'petrol', 'diesel', 'cng', 'shell', 'pump', 'hpcl', 'bpcl', 'indian oil'] },
-  { name: 'Bills', type: 'expense', icon: 'receipt', color: '#0ea5e9', keywords: ['bill', 'bills', 'electricity', 'water', 'gas', 'recharge', 'broadband', 'wifi', 'mobile'] },
-  { name: 'Investment', type: 'expense', icon: 'trending-up', color: '#059669', keywords: ['sip', 'mutual', 'stock', 'investment', 'ppf', 'fd', 'gold', 'zerodha', 'groww'] },
-  { name: 'Entertainment', type: 'expense', icon: 'film', color: '#f59e0b', keywords: ['movie', 'cinema', 'entertainment', 'concert', 'game', 'bowling'] },
-  { name: 'Health', type: 'expense', icon: 'heart-pulse', color: '#ec4899', keywords: ['doctor', 'medicine', 'pharmacy', 'hospital', 'gym', 'health', 'medical'] },
-  { name: 'Home', type: 'expense', icon: 'home', color: '#64748b', keywords: ['rent', 'home', 'maintenance', 'society', 'repair', 'furniture'] },
-  { name: 'Groceries', type: 'expense', icon: 'shopping-cart', color: '#10b981', keywords: ['grocery', 'groceries', 'milk', 'vegetables', 'blinkit', 'zepto', 'dmart', 'instamart'] },
-  { name: 'Education', type: 'expense', icon: 'book-open', color: '#6366f1', keywords: ['course', 'books', 'tuition', 'college', 'fees', 'udemy', 'education'] },
-  { name: 'Travel', type: 'expense', icon: 'plane', color: '#06b6d4', keywords: ['flight', 'hotel', 'trip', 'travel', 'vacation', 'makemytrip'] },
-  { name: 'Subscriptions', type: 'expense', icon: 'tv', color: '#7c3aed', keywords: ['subscription', 'netflix', 'spotify', 'prime', 'youtube', 'icloud'] },
-  { name: 'Personal Care', type: 'expense', icon: 'sparkles', color: '#db2777', keywords: ['salon', 'haircut', 'skincare', 'grooming', 'spa'] },
-  { name: 'Other', type: 'expense', icon: 'more-horizontal', color: '#6b7280', keywords: ['other', 'misc'] },
-  { name: 'Salary', type: 'income', icon: 'briefcase', color: '#10b981', keywords: ['salary', 'payroll', 'stipend', 'wages'] },
-  { name: 'Freelance', type: 'income', icon: 'laptop', color: '#0ea5e9', keywords: ['freelance', 'client', 'project', 'consulting'] },
-  { name: 'Business', type: 'income', icon: 'store', color: '#f59e0b', keywords: ['business', 'sales', 'revenue'] },
-  { name: 'Gift', type: 'income', icon: 'gift', color: '#ec4899', keywords: ['gift', 'bonus', 'cashback', 'reward'] },
-  { name: 'Interest', type: 'income', icon: 'landmark', color: '#6366f1', keywords: ['interest', 'dividend', 'returns'] },
-  { name: 'Other Income', type: 'income', icon: 'plus-circle', color: '#6b7280', keywords: ['refund', 'reimbursement'] },
+  { name: 'Food', type: 'expense', icon: 'utensils', color: '#ef4444', keywords: ['food', 'swiggy', 'zomato', 'dinner', 'lunch', 'breakfast', 'cafe', 'coffee', 'tea', 'chai', 'pizza', 'burger', 'biryani', 'snacks', 'snack', 'noodles', 'momos', 'restaurant', 'canteen', 'juice', 'bakery', 'ice cream', 'icecream', 'meal', 'tiffin', 'dosa', 'idli', 'paratha', 'vada', 'samosa', 'maggi', 'kfc', 'mcdonald', 'dominos', 'subway', 'starbucks', 'blinkit food', 'eat', 'dining'] },
+  { name: 'Shopping', type: 'expense', icon: 'shopping-bag', color: '#8b5cf6', keywords: ['shopping', 'amazon', 'flipkart', 'myntra', 'meesho', 'ajio', 'nykaa', 'clothes', 'shirt', 'jeans', 'shoes', 'dress', 'mall', 'watch', 'bag', 'electronics', 'gadget', 'accessories', 'decathlon', 'ikea', 'zara', 'uniqlo', 'h&m', 'buy', 'purchase'] },
+  { name: 'Transport', type: 'expense', icon: 'car', color: '#f97316', keywords: ['uber', 'ola', 'rapido', 'auto', 'rickshaw', 'metro', 'bus', 'train', 'irctc', 'cab', 'transport', 'taxi', 'commute', 'ride', 'parking', 'toll', 'fastag', 'bike service', 'car wash', 'local'] },
+  { name: 'Fuel', type: 'expense', icon: 'fuel', color: '#eab308', keywords: ['fuel', 'petrol', 'diesel', 'cng', 'shell', 'pump', 'hpcl', 'bpcl', 'indian oil', 'iocl', 'gas station', 'tank'] },
+  { name: 'Bills', type: 'expense', icon: 'receipt', color: '#0ea5e9', keywords: ['bill', 'bills', 'electricity', 'light bill', 'water', 'gas', 'cylinder', 'recharge', 'broadband', 'wifi', 'fiber', 'mobile', 'postpaid', 'prepaid', 'jio', 'airtel', 'bsnl', 'vi', 'dth', 'tata sky', 'emi', 'loan', 'insurance', 'tax', 'credit bill', 'card bill'] },
+  { name: 'Investment', type: 'expense', icon: 'trending-up', color: '#059669', keywords: ['sip', 'mutual', 'mutual fund', 'stock', 'stocks', 'share', 'shares', 'investment', 'invest', 'ppf', 'fd', 'rd', 'nps', 'etf', 'gold', 'zerodha', 'groww', 'upstox', 'angel', 'crypto', 'coin'] },
+  { name: 'Entertainment', type: 'expense', icon: 'film', color: '#f59e0b', keywords: ['movie', 'movies', 'cinema', 'pvr', 'inox', 'bookmyshow', 'entertainment', 'concert', 'event', 'game', 'games', 'gaming', 'steam', 'playstation', 'bowling', 'outing', 'party', 'club', 'fun'] },
+  { name: 'Health', type: 'expense', icon: 'heart-pulse', color: '#ec4899', keywords: ['doctor', 'medicine', 'medicines', 'med', 'pharmacy', 'chemist', 'hospital', 'clinic', 'dental', 'dentist', 'lab', 'test', 'checkup', 'gym', 'fitness', 'protein', 'supplement', 'vitamins', 'health', 'medical', 'apollo', 'pharmeasy', '1mg', 'medplus'] },
+  { name: 'Home', type: 'expense', icon: 'home', color: '#64748b', keywords: ['rent', 'home', 'house', 'flat', 'pg', 'hostel', 'maintenance', 'society', 'maid', 'cook', 'laundry', 'ironing', 'cleaning', 'repair', 'plumber', 'electrician', 'furniture', 'hardware', 'paint'] },
+  { name: 'Groceries', type: 'expense', icon: 'shopping-cart', color: '#10b981', keywords: ['grocery', 'groceries', 'milk', 'dairy', 'curd', 'bread', 'eggs', 'egg', 'fruit', 'fruits', 'vegetable', 'vegetables', 'veggies', 'sabzi', 'kirana', 'ration', 'rice', 'atta', 'oil', 'blinkit', 'zepto', 'dmart', 'instamart', 'bigbasket', 'reliance fresh', 'supermarket', 'mart'] },
+  { name: 'Education', type: 'expense', icon: 'book-open', color: '#6366f1', keywords: ['course', 'books', 'book', 'stationery', 'pen', 'notebook', 'tuition', 'coaching', 'college', 'school', 'university', 'fees', 'exam', 'form', 'udemy', 'coursera', 'certification', 'xerox', 'print', 'education', 'study'] },
+  { name: 'Travel', type: 'expense', icon: 'plane', color: '#06b6d4', keywords: ['flight', 'airline', 'indigo', 'air india', 'hotel', 'stay', 'airbnb', 'oyo', 'trip', 'travel', 'tour', 'vacation', 'holiday', 'makemytrip', 'goibibo', 'luggage', 'resort'] },
+  { name: 'Subscriptions', type: 'expense', icon: 'tv', color: '#7c3aed', keywords: ['subscription', 'sub', 'netflix', 'spotify', 'prime', 'hotstar', 'disney', 'sonyliv', 'zee5', 'youtube', 'yt', 'icloud', 'google one', 'chatgpt', 'claude', 'notion', 'adobe', 'canva', 'membership'] },
+  { name: 'Personal Care', type: 'expense', icon: 'sparkles', color: '#db2777', keywords: ['salon', 'haircut', 'barber', 'shave', 'skincare', 'cosmetics', 'perfume', 'grooming', 'spa', 'facial', 'beauty', 'soap', 'shampoo', 'care'] },
+  { name: 'Other', type: 'expense', icon: 'more-horizontal', color: '#6b7280', keywords: ['other', 'misc', 'donation', 'charity', 'tip', 'fine', 'penalty'] },
+  { name: 'Salary', type: 'income', icon: 'briefcase', color: '#10b981', keywords: ['salary', 'payroll', 'stipend', 'wages', 'paycheck', 'ctc', 'income'] },
+  { name: 'Freelance', type: 'income', icon: 'laptop', color: '#0ea5e9', keywords: ['freelance', 'client', 'project', 'consulting', 'gig', 'commission', 'upwork', 'fiverr'] },
+  { name: 'Business', type: 'income', icon: 'store', color: '#f59e0b', keywords: ['business', 'sales', 'revenue', 'profit', 'invoice', 'payment received'] },
+  { name: 'Gift', type: 'income', icon: 'gift', color: '#ec4899', keywords: ['gift', 'bonus', 'cashback', 'reward', 'rewards', 'allowance', 'pocket money', 'family'] },
+  { name: 'Interest', type: 'income', icon: 'landmark', color: '#6366f1', keywords: ['interest', 'dividend', 'returns', 'yield', 'maturity'] },
+  { name: 'Other Income', type: 'income', icon: 'plus-circle', color: '#6b7280', keywords: ['refund', 'reimbursement', 'reimburse', 'split back', 'settled', 'received', 'return'] },
 ];
 
 export const DEFAULT_PAYMENT_METHODS = [
-  { name: 'UPI', icon: 'smartphone', aliases: ['upi', 'gpay', 'phonepe', 'paytm', 'bhim'] },
-  { name: 'Cash', icon: 'banknote', aliases: ['cash'] },
-  { name: 'Debit Card', icon: 'credit-card', aliases: ['debit', 'card', 'atm'] },
-  { name: 'Credit Card', icon: 'credit-card', aliases: ['credit', 'cc', 'visa', 'mastercard', 'amex'] },
-  { name: 'Bank Transfer', icon: 'landmark', aliases: ['bank', 'bank transfer', 'neft', 'imps', 'rtgs'] },
-  { name: 'Net Banking', icon: 'globe', aliases: ['netbanking', 'net banking'] },
-  { name: 'Mobile Wallet', icon: 'wallet', aliases: ['wallet', 'amazon pay'] },
-  { name: 'Auto Debit', icon: 'repeat', aliases: ['auto', 'auto debit', 'autopay', 'ecs', 'mandate'] },
+  { name: 'UPI', icon: 'smartphone', aliases: ['upi', 'gpay', 'phonepe', 'paytm', 'bhim', 'google pay'] },
+  { name: 'Credit Card UPI', icon: 'credit-card', aliases: ['credit card upi', 'cc upi', 'rupay upi', 'upi credit', 'rupay credit', 'rupay', 'credit upi'] },
+  { name: 'Cash', icon: 'banknote', aliases: ['cash', 'notes'] },
+  { name: 'Debit Card', icon: 'credit-card', aliases: ['debit card', 'debit', 'atm'] },
+  { name: 'Credit Card', icon: 'credit-card', aliases: ['credit card', 'credit', 'cc', 'visa', 'mastercard', 'amex'] },
+  { name: 'Bank Transfer', icon: 'landmark', aliases: ['bank transfer', 'bank', 'neft', 'imps', 'rtgs'] },
+  { name: 'Net Banking', icon: 'globe', aliases: ['net banking', 'netbanking'] },
+  { name: 'Mobile Wallet', icon: 'wallet', aliases: ['mobile wallet', 'wallet', 'amazon pay', 'mobikwik'] },
+  { name: 'Auto Debit', icon: 'repeat', aliases: ['auto debit', 'autopay', 'ecs', 'mandate', 'nach'] },
   { name: 'Cheque', icon: 'file-text', aliases: ['cheque', 'check'] },
   { name: 'Other', icon: 'more-horizontal', aliases: ['other'] },
 ];
 
 export async function ensureSystemDefaults() {
-  const existingCats = await Category.countDocuments({ userId: null, isDefault: true });
-  if (existingCats === 0) {
-    await Category.insertMany(DEFAULT_CATEGORIES.map((c) => ({ ...c, userId: null, isDefault: true })));
+  for (const cat of DEFAULT_CATEGORIES) {
+    await Category.updateOne(
+      { userId: null, name: cat.name },
+      {
+        $setOnInsert: { userId: null, isDefault: true, name: cat.name, type: cat.type, icon: cat.icon, color: cat.color },
+        $addToSet: { keywords: { $each: cat.keywords } },
+      },
+      { upsert: true }
+    );
   }
 
-  const existingPms = await PaymentMethod.countDocuments({ userId: null, isDefault: true });
-  if (existingPms === 0) {
-    await PaymentMethod.insertMany(DEFAULT_PAYMENT_METHODS.map((p) => ({ ...p, userId: null, isDefault: true })));
+  for (const pm of DEFAULT_PAYMENT_METHODS) {
+    await PaymentMethod.updateOne(
+      { userId: null, name: pm.name },
+      {
+        $setOnInsert: { userId: null, isDefault: true, name: pm.name, icon: pm.icon },
+        $addToSet: { aliases: { $each: pm.aliases } },
+      },
+      { upsert: true }
+    );
   }
 }
 

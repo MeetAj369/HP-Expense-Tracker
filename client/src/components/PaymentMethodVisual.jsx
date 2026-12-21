@@ -4,7 +4,15 @@ export function getPaymentMethodMeta(methodOrName, iconFallback = '') {
   const rawName = (typeof methodOrName === 'string' ? methodOrName : methodOrName?.name || '').toLowerCase();
   const icon = (typeof methodOrName === 'object' ? methodOrName?.icon || iconFallback : iconFallback).toLowerCase();
 
-  // Check explicit name keywords first (order matters: e.g. 'auto debit' before 'debit', 'debit' before 'credit-card' icon)
+  // Check explicit name keywords first (order matters: compound 'credit card upi' BEFORE 'upi' or 'credit'; 'auto debit' before 'debit')
+  if (
+    (rawName.includes('credit') && rawName.includes('upi')) ||
+    rawName.includes('rupay upi') ||
+    rawName.includes('cc upi') ||
+    rawName.includes('rupay credit')
+  ) {
+    return { kind: 'creditupi', tagline: 'RuPay CC on UPI', barColor: 'from-indigo-600 via-orange-500 to-emerald-500' };
+  }
   if (rawName.includes('auto') || rawName.includes('mandate') || rawName.includes('ecs') || rawName.includes('recurring')) {
     return { kind: 'autodebit', tagline: 'e-Mandate / ECS', barColor: 'from-purple-500 to-indigo-600' };
   }
@@ -48,6 +56,35 @@ export function getPaymentMethodMeta(methodOrName, iconFallback = '') {
     tagline: 'Custom Channel',
     barColor: 'from-zinc-500 to-slate-600',
   };
+}
+
+function CreditCardUpiArtwork({ className }) {
+  const gradId = useId();
+  return (
+    <svg viewBox="0 0 44 30" className={className} fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id={gradId} x1="0" y1="0" x2="44" y2="30" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#0f172a" />
+          <stop offset="55%" stopColor="#1e3a8a" />
+          <stop offset="100%" stopColor="#065f46" />
+        </linearGradient>
+      </defs>
+      <rect x="2" y="3" width="40" height="24" rx="4.5" fill={`url(#${gradId})`} />
+      {/* Gold EMV Chip */}
+      <rect x="6" y="8" width="8" height="6" rx="1.2" fill="#fbbf24" />
+      <path d="M8.8 8V14M11.2 8V14M6 11H14" stroke="#b45309" strokeWidth="0.65" />
+      {/* UPI Twin Chevrons */}
+      <path d="M22.5 8.5L26.5 12.5L22.5 16.5" stroke="#fb923c" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M26.5 8.5L30.5 12.5L26.5 16.5" stroke="#34d399" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" />
+      {/* Text Label */}
+      <text x="6.5" y="22.8" fill="#e2e8f0" fontSize="5" fontWeight="800" fontFamily="system-ui, sans-serif">
+        RuPay
+      </text>
+      <text x="38" y="22.8" textAnchor="end" fill="#6ee7b7" fontSize="5.4" fontWeight="800" fontFamily="system-ui, sans-serif">
+        UPI
+      </text>
+    </svg>
+  );
 }
 
 function UpiArtwork({ className }) {
@@ -198,6 +235,7 @@ function OtherArtwork({ className }) {
 }
 
 const ARTWORK_MAP = {
+  creditupi: CreditCardUpiArtwork,
   upi: UpiArtwork,
   cash: CashArtwork,
   credit: CreditCardArtwork,

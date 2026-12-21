@@ -56,15 +56,16 @@ function buildSeedDb() {
   ];
 
   const paymentMethods = [
-    { _id: 'pm_upi', name: 'UPI', icon: 'smartphone', isDefault: true, aliases: ['upi', 'gpay', 'phonepe', 'paytm'] },
-    { _id: 'pm_cash', name: 'Cash', icon: 'banknote', isDefault: true, aliases: ['cash'] },
-    { _id: 'pm_debit', name: 'Debit Card', icon: 'credit-card', isDefault: true, aliases: ['debit', 'card', 'atm'] },
-    { _id: 'pm_credit', name: 'Credit Card', icon: 'credit-card', isDefault: true, aliases: ['credit', 'cc'] },
-    { _id: 'pm_bank', name: 'Bank Transfer', icon: 'landmark', isDefault: true, aliases: ['bank', 'neft', 'imps', 'transfer'] },
-    { _id: 'pm_net', name: 'Net Banking', icon: 'globe', isDefault: true, aliases: ['netbanking'] },
-    { _id: 'pm_wallet', name: 'Mobile Wallet', icon: 'wallet', isDefault: true, aliases: ['wallet'] },
-    { _id: 'pm_auto', name: 'Auto Debit', icon: 'repeat', isDefault: true, aliases: ['auto', 'autopay'] },
-    { _id: 'pm_cheque', name: 'Cheque', icon: 'file-text', isDefault: true, aliases: ['cheque'] },
+    { _id: 'pm_upi', name: 'UPI', icon: 'smartphone', isDefault: true, aliases: ['upi', 'gpay', 'phonepe', 'paytm', 'bhim', 'google pay'] },
+    { _id: 'pm_cc_upi', name: 'Credit Card UPI', icon: 'credit-card', isDefault: true, aliases: ['credit card upi', 'cc upi', 'rupay upi', 'upi credit', 'rupay credit', 'rupay', 'credit upi'] },
+    { _id: 'pm_cash', name: 'Cash', icon: 'banknote', isDefault: true, aliases: ['cash', 'notes'] },
+    { _id: 'pm_debit', name: 'Debit Card', icon: 'credit-card', isDefault: true, aliases: ['debit card', 'debit', 'atm'] },
+    { _id: 'pm_credit', name: 'Credit Card', icon: 'credit-card', isDefault: true, aliases: ['credit card', 'credit', 'cc', 'visa', 'mastercard', 'amex'] },
+    { _id: 'pm_bank', name: 'Bank Transfer', icon: 'landmark', isDefault: true, aliases: ['bank transfer', 'bank', 'neft', 'imps', 'rtgs'] },
+    { _id: 'pm_net', name: 'Net Banking', icon: 'globe', isDefault: true, aliases: ['net banking', 'netbanking'] },
+    { _id: 'pm_wallet', name: 'Mobile Wallet', icon: 'wallet', isDefault: true, aliases: ['mobile wallet', 'wallet', 'amazon pay'] },
+    { _id: 'pm_auto', name: 'Auto Debit', icon: 'repeat', isDefault: true, aliases: ['auto debit', 'autopay', 'ecs', 'mandate'] },
+    { _id: 'pm_cheque', name: 'Cheque', icon: 'file-text', isDefault: true, aliases: ['cheque', 'check'] },
     { _id: 'pm_other', name: 'Other', icon: 'more-horizontal', isDefault: true, aliases: ['other'] },
   ];
 
@@ -179,7 +180,21 @@ function getDb() {
   const key = getActiveDbKey();
   try {
     const raw = localStorage.getItem(key);
-    if (raw) return JSON.parse(raw);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      // Backfill Credit Card UPI into existing saved local/preview DBs cleanly
+      if (Array.isArray(parsed.paymentMethods) && !parsed.paymentMethods.some((p) => p.name.toLowerCase() === 'credit card upi')) {
+        parsed.paymentMethods.splice(1, 0, {
+          _id: 'pm_cc_upi',
+          name: 'Credit Card UPI',
+          icon: 'credit-card',
+          isDefault: true,
+          aliases: ['credit card upi', 'cc upi', 'rupay upi', 'upi credit', 'rupay credit', 'rupay', 'credit upi'],
+        });
+        localStorage.setItem(key, JSON.stringify(parsed));
+      }
+      return parsed;
+    }
   } catch {}
   const seeded = buildSeedDb();
   if (key === PREVIEW_DB_KEY) seeded.user.isPreview = true;
@@ -232,31 +247,46 @@ function applyAccDelta(db, tx, factor = 1) {
   }
 }
 
-export function getStaticExportBlob(format) {
+export function getStaticExportBlob(format, { year = null } = {}) {
   const db = getDb();
+  const filteredTxs = year
+    ? db.transactions.filter((t) => new Date(t.transactionDate).getFullYear() === Number(year))
+    : db.transactions;
+  const sortedTxs = [...filteredTxs].sort((a, b) => new Date(b.transactionDate) - new Date(a.transactionDate));
   if (format === 'json') {
     const { authPassword, ...safeDb } = db;
     const text = JSON.stringify({ app: 'HP Personal Expense Tracker', exportedAt: new Date().toISOString(), ...safeDb }, null, 2);
     return new Blob([text], { type: 'application/json' });
   }
-  const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-  const rows = [['Date', 'Type', 'Title', 'Amount', 'Category', 'Account', 'ToAccount', 'PaymentMethod', 'Merchant', 'Note'].join(',')];
-  for (const t of db.transactions) {
+  const safeCsvCell = (v) => {
+    let str = String(v ?? '');
+    if (/^[=+\-@\t\r]/.test(str)) str = `'${str}`;
+    return `"${str.replace(/"/g, '""')}"`;
+  };
+  const currency = db.user?.currency || 'INR';
+  const rows = [
+    ['Date', 'Type', 'Title', 'Amount', 'Currency', 'Category', 'Account', 'To Account', 'Payment Method', 'Merchant', 'Note'].join(','),
+  ];
+  for (const t of sortedTxs) {
     const p = populateTx(t, db);
+    const dt = new Date(t.transactionDate);
+    const localDate = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
     rows.push([
-      esc(new Date(t.transactionDate).toISOString().slice(0, 10)),
-      esc(t.type),
-      esc(t.title),
+      safeCsvCell(localDate),
+      safeCsvCell(String(t.type || '').toUpperCase()),
+      safeCsvCell(t.title),
       Number(t.amount).toFixed(2),
-      esc(p.categoryId?.name || ''),
-      esc(p.accountId?.name || ''),
-      esc(p.toAccountId?.name || ''),
-      esc(p.paymentMethodId?.name || ''),
-      esc(t.merchant || ''),
-      esc(t.note || ''),
+      safeCsvCell(currency),
+      safeCsvCell(p.categoryId?.name || (t.type === 'transfer' ? 'Transfer' : 'Uncategorized')),
+      safeCsvCell(p.accountId?.name || ''),
+      safeCsvCell(p.toAccountId?.name || ''),
+      safeCsvCell(p.paymentMethodId?.name || ''),
+      safeCsvCell(t.merchant || ''),
+      safeCsvCell(t.note || ''),
     ].join(','));
   }
-  return new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8' });
+  // Prepend UTF-8 BOM + CRLF so Microsoft Excel & Google Sheets open ₹ / columns properly
+  return new Blob([`\uFEFF${rows.join('\r\n')}`], { type: 'text/csv;charset=utf-8' });
 }
 
 export async function handleStaticRequest(url, options = {}) {
@@ -1021,6 +1051,12 @@ export async function handleStaticRequest(url, options = {}) {
     db.authPassword = String(body.newPassword || '');
     saveDb(db);
     return { status: 'success', message: 'Password updated successfully.' };
+  }
+  if (pathname === '/api/users/push/status') {
+    return { status: 'success', data: { subscribedCount: 0, supported: false } };
+  }
+  if (pathname === '/api/users/push/public-key') {
+    return { status: 'success', data: { publicKey: '', supported: false } };
   }
   if (pathname === '/api/users/notifications' && method === 'GET') {
     const unreadCount = db.notifications.filter((n) => !n.isRead).length;

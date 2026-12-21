@@ -1,7 +1,13 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { apiFetch, getStoredToken, isPreviewMode, setPreviewMode, setStoredToken } from '../utils/api';
 import { clearScopedCache, prefetchWorkspace } from '../utils/metaCache';
-import { installAudioUnlock, isSoundEnabledLocally, playNotificationChime, pushDeviceNotification } from '../utils/notify';
+import {
+  installAudioUnlock,
+  isSoundEnabledLocally,
+  playNotificationChime,
+  pushDeviceNotification,
+  syncExistingPushSubscription,
+} from '../utils/notify';
 import { clearOfflineQueue, getOfflineQueue } from '../utils/offlineQueue';
 import { useTheme } from './ThemeContext';
 import { useToast } from './ToastContext';
@@ -92,10 +98,13 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     if (!user?.id) return undefined;
     prefetchWorkspace(user.id, apiFetch);
+    if (!user?.isPreview) {
+      syncExistingPushSubscription(apiFetch);
+    }
     const onMutated = () => prefetchWorkspace(user.id, apiFetch, { force: true });
     window.addEventListener('hp-data-updated', onMutated);
     return () => window.removeEventListener('hp-data-updated', onMutated);
-  }, [user?.id]);
+  }, [user?.id, user?.isPreview]);
 
   // Listen to PWA install prompt
   useEffect(() => {

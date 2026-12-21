@@ -163,7 +163,16 @@ router.get('/', async (req, res, next) => {
 // Export CSV & JSON routes BEFORE /:id to avoid conflict
 router.get('/export/csv', async (req, res, next) => {
   try {
-    const items = await Transaction.find({ userId: req.userId })
+    const query = { userId: req.userId };
+    const yearParam = Number(req.query?.year);
+    if (Number.isInteger(yearParam) && yearParam >= 2000 && yearParam <= 2100) {
+      query.transactionDate = {
+        $gte: new Date(yearParam, 0, 1, 0, 0, 0, 0),
+        $lte: new Date(yearParam, 11, 31, 23, 59, 59, 999),
+      };
+    }
+
+    const items = await Transaction.find(query)
       .sort({ transactionDate: -1 })
       .populate('categoryId', 'name')
       .populate('accountId', 'name')
@@ -171,31 +180,43 @@ router.get('/export/csv', async (req, res, next) => {
       .populate('paymentMethodId', 'name')
       .lean();
 
-    const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const safeCsvCell = (v) => {
+      let str = String(v ?? '');
+      if (/^[=+\-@\t\r]/.test(str)) {
+        str = `'${str}`;
+      }
+      return `"${str.replace(/"/g, '""')}"`;
+    };
+
+    const currency = req.user?.currency || 'INR';
     const rows = [
-      ['Date', 'Type', 'Title', 'Amount', 'Category', 'Account', 'ToAccount', 'PaymentMethod', 'Merchant', 'Note'].join(','),
+      ['Date', 'Type', 'Title', 'Amount', 'Currency', 'Category', 'Account', 'To Account', 'Payment Method', 'Merchant', 'Note'].join(','),
     ];
     for (const tx of items) {
-      const dStr = new Date(tx.transactionDate).toISOString().slice(0, 10);
+      const dt = new Date(tx.transactionDate);
+      const dStr = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
       rows.push(
         [
-          esc(dStr),
-          esc(tx.type),
-          esc(tx.title),
+          safeCsvCell(dStr),
+          safeCsvCell(String(tx.type || '').toUpperCase()),
+          safeCsvCell(tx.title),
           Number(tx.amount).toFixed(2),
-          esc(tx.categoryId?.name || ''),
-          esc(tx.accountId?.name || ''),
-          esc(tx.toAccountId?.name || ''),
-          esc(tx.paymentMethodId?.name || ''),
-          esc(tx.merchant || ''),
-          esc(tx.note || ''),
+          safeCsvCell(currency),
+          safeCsvCell(tx.categoryId?.name || (tx.type === 'transfer' ? 'Transfer' : 'Uncategorized')),
+          safeCsvCell(tx.accountId?.name || ''),
+          safeCsvCell(tx.toAccountId?.name || ''),
+          safeCsvCell(tx.paymentMethodId?.name || ''),
+          safeCsvCell(tx.merchant || ''),
+          safeCsvCell(tx.note || ''),
         ].join(',')
       );
     }
 
+    const suffix = yearParam ? `${yearParam}` : new Date().toISOString().slice(0, 10);
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-    res.setHeader('Content-Disposition', `attachment; filename="hp-expense-tracker-${new Date().toISOString().slice(0, 10)}.csv"`);
-    return res.send(rows.join('\n'));
+    res.setHeader('Content-Disposition', `attachment; filename="hp-expense-tracker-${suffix}.csv"`);
+    // UTF-8 BOM + CRLF ensures Excel & Google Sheets open columns cleanly without garbled symbols
+    return res.send(`\uFEFF${rows.join('\r\n')}`);
   } catch (err) {
     return next(err);
   }

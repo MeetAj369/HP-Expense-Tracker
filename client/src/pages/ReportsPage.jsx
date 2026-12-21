@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Printer, Download } from 'lucide-react';
+import { Printer, Download, FileDown } from 'lucide-react';
 import ChartCanvas from '../components/ChartCanvas';
 import BrandLogo from '../components/BrandLogo';
 import { useAuth } from '../context/AuthContext';
@@ -7,6 +7,7 @@ import { useToast } from '../context/ToastContext';
 import { apiFetch, downloadExportFile } from '../utils/api';
 import { getCachedUrl, setCachedUrl } from '../utils/metaCache';
 import { formatMoney } from '../utils/format';
+import { downloadAnnualPdfReport } from '../utils/pdfReport';
 
 export default function ReportsPage() {
   const { user } = useAuth();
@@ -19,6 +20,7 @@ export default function ReportsPage() {
   const initialReport = getCachedUrl(cacheScope, `/api/analytics/reports?year=${curYear}`);
   const [report, setReport] = useState(() => initialReport);
   const [loading, setLoading] = useState(() => !initialReport);
+  const [exportingPdf, setExportingPdf] = useState(false);
 
   useEffect(() => {
     const reqUrl = `/api/analytics/reports?year=${year}`;
@@ -42,10 +44,34 @@ export default function ReportsPage() {
 
   const handleDownloadCsv = async () => {
     try {
-      await downloadExportFile('csv', `hp-statement-${year}.csv`);
-      toast.success('CSV statement exported');
+      await downloadExportFile('csv', `hp-statement-${year}.csv`, { year });
+      toast.success(`CSV statement (${year}) downloaded!`);
     } catch {
-      toast.error('Export failed');
+      toast.error('CSV export failed');
+    }
+  };
+
+  const handleDownloadPdf = async () => {
+    if (!report || exportingPdf) return;
+    setExportingPdf(true);
+    try {
+      let txs = [];
+      try {
+        const txRes = await apiFetch('/api/transactions?limit=200');
+        txs = txRes?.data?.items || [];
+      } catch {
+        // still generate 12-month summary PDF even if ledger fetch fails
+      }
+      const result = await downloadAnnualPdfReport({ report, user, year, transactions: txs });
+      if (result?.method === 'share') {
+        toast.success(`PDF statement (${year}) shared!`);
+      } else if (result?.method === 'download') {
+        toast.success(`PDF statement (${year}) downloaded!`);
+      }
+    } catch (err) {
+      toast.error(err?.message || 'PDF download failed');
+    } finally {
+      setExportingPdf(false);
     }
   };
 
@@ -100,11 +126,21 @@ export default function ReportsPage() {
 
           <button
             type="button"
+            disabled={!report || exportingPdf}
+            onClick={handleDownloadPdf}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold disabled:opacity-60 transition"
+          >
+            <FileDown className="w-3.5 h-3.5" />
+            {exportingPdf ? 'Generating...' : 'Download PDF'}
+          </button>
+
+          <button
+            type="button"
             onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"
+            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs font-semibold"
           >
             <Printer className="w-3.5 h-3.5" />
-            Print / Save PDF
+            Print
           </button>
         </div>
       </div>

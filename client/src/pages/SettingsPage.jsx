@@ -24,13 +24,17 @@ import { haptic, isHapticsEnabled, setHapticsEnabled } from '../utils/haptics';
 import { getSystemIcon, isIosDevice, isStandalonePwa, useDeviceType } from '../utils/device';
 import {
   getBrowserNotificationPermission,
+  getUserTimezone,
   isBrowserNotifsEnabledLocally,
   isSoundEnabledLocally,
+  isWebPushSupported,
   playNotificationChime,
   requestBrowserNotificationPermission,
   setBrowserNotifsEnabledLocally,
   setSoundEnabledLocally,
+  subscribeToWebPush,
   unlockNotificationAudio,
+  unsubscribeFromWebPush,
 } from '../utils/notify';
 
 export default function SettingsPage() {
@@ -79,8 +83,24 @@ export default function SettingsPage() {
   );
   const [browserPerm, setBrowserPerm] = useState(getBrowserNotificationPermission);
   const [browserPushEnabled, setBrowserPushEnabled] = useState(isBrowserNotifsEnabledLocally);
+  const [pushDevicesCount, setPushDevicesCount] = useState(0);
   const [testingNotif, setTestingNotif] = useState(false);
   const [showReliability, setShowReliability] = useState(false);
+
+  useEffect(() => {
+    if (user?.isPreview) return undefined;
+    let active = true;
+    apiFetch('/api/users/push/status')
+      .then((res) => {
+        if (active && typeof res?.data?.subscribedCount === 'number') {
+          setPushDevicesCount(res.data.subscribedCount);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [user?.isPreview]);
 
   useEffect(() => {
     const onSoundSync = (e) => setSoundEnabled(Boolean(e.detail));
@@ -108,7 +128,7 @@ export default function SettingsPage() {
           monthlyBudget: Number(monthlyBudget) || 0,
           upiId: upiId.trim(),
           themePreference,
-          dailyReminder: { enabled: reminderEnabled, time: reminderTime },
+          dailyReminder: { enabled: reminderEnabled, time: reminderTime, timezone: getUserTimezone() },
         },
       });
       setUser(res.data);
@@ -137,17 +157,30 @@ export default function SettingsPage() {
   const handleToggleReminder = async () => {
     const nextEnabled = !reminderEnabled;
     if (nextEnabled) {
-      const perm = await requestBrowserNotificationPermission();
-      setBrowserPerm(perm);
+      if (isWebPushSupported()) {
+        const subRes = await subscribeToWebPush(apiFetch);
+        setBrowserPerm(getBrowserNotificationPermission());
+        if (subRes.ok) {
+          setBrowserPushEnabled(true);
+          setPushDevicesCount(subRes.subscribedCount || 1);
+        }
+      } else {
+        const perm = await requestBrowserNotificationPermission();
+        setBrowserPerm(perm);
+      }
     }
     setReminderEnabled(nextEnabled);
     try {
       const res = await apiFetch('/api/users/profile', {
         method: 'PATCH',
-        body: { dailyReminder: { enabled: nextEnabled, time: reminderTime } },
+        body: { dailyReminder: { enabled: nextEnabled, time: reminderTime, timezone: getUserTimezone() } },
       });
       setUser(res.data);
-      toast.success(nextEnabled ? 'Daily reminder enabled' : 'Daily reminder paused');
+      toast.success(
+        nextEnabled
+          ? `Daily reminder enabled (${reminderTime} ${getUserTimezone()})`
+          : 'Daily reminder paused'
+      );
     } catch (err) {
       toast.error(err.message || 'Failed');
     }
@@ -189,13 +222,31 @@ export default function SettingsPage() {
   };
 
   const handleEnableBrowserAlerts = async () => {
-    if (browserPerm === 'granted') {
-      const next = !browserPushEnabled;
-      setBrowserPushEnabled(next);
-      setBrowserNotifsEnabledLocally(next);
-      toast.success(next ? 'Device push alerts enabled' : 'Device push alerts paused');
+    if (browserPerm === 'granted' && browserPushEnabled && pushDevicesCount > 0) {
+      setBrowserPushEnabled(false);
+      setBrowserNotifsEnabledLocally(false);
+      await unsubscribeFromWebPush(apiFetch);
+      setPushDevicesCount((c) => Math.max(0, c - 1));
+      toast.info('Background push paused on this device');
       return;
     }
+
+    if (isWebPushSupported()) {
+      const subRes = await subscribeToWebPush(apiFetch);
+      const nextPerm = getBrowserNotificationPermission();
+      setBrowserPerm(nextPerm);
+      if (subRes.ok) {
+        setBrowserPushEnabled(true);
+        setPushDevicesCount(subRes.subscribedCount || 1);
+        toast.success('Background push enabled — alerts arrive even when app is closed!');
+      } else if (nextPerm === 'denied') {
+        toast.error('Notifications blocked in browser settings — allow them in your site lock icon.');
+      } else {
+        toast.error(`Could not enable background push (${subRes.reason || 'try again'}).`);
+      }
+      return;
+    }
+
     const perm = await requestBrowserNotificationPermission();
     setBrowserPerm(perm);
     if (perm === 'granted') {
@@ -211,16 +262,22 @@ export default function SettingsPage() {
     setTestingNotif(true);
     try {
       let perm = browserPerm;
-      if (perm === 'default') {
-        perm = await requestBrowserNotificationPermission();
+      if (perm === 'default' && !user?.isPreview) {
+        const subRes = await subscribeToWebPush(apiFetch);
+        perm = getBrowserNotificationPermission();
         setBrowserPerm(perm);
-        if (perm === 'granted') setBrowserPushEnabled(true);
+        if (subRes.ok) {
+          setBrowserPushEnabled(true);
+          setPushDevicesCount(subRes.subscribedCount || 1);
+        }
       }
       const res = await apiFetch('/api/users/notifications/test', { method: 'POST' });
       if (res.data) {
         window.dispatchEvent(new CustomEvent('hp-notifications-arrived', { detail: [res.data] }));
       }
-      if (perm === 'denied') {
+      if (res?.pushSentCount > 0) {
+        toast.success(`Background push sent to ${res.pushSentCount} device(s)!`);
+      } else if (perm === 'denied') {
         toast.info('In-app alert sent! Allow notifications in browser lock settings for OS banners.');
       }
     } catch (err) {
@@ -449,7 +506,9 @@ export default function SettingsPage() {
               >
                 {browserPerm === 'granted'
                   ? browserPushEnabled
-                    ? 'Device Push: On'
+                    ? pushDevicesCount > 0
+                      ? `Background Push: On (${pushDevicesCount})`
+                      : 'Enable Background Push'
                     : 'Device Push: Off'
                   : browserPerm === 'denied'
                     ? 'Blocked in Browser'

@@ -4,6 +4,7 @@ import { z } from 'zod';
 import Account from '../models/Account.js';
 import Budget from '../models/Budget.js';
 import Notification from '../models/Notification.js';
+import PushSubscription from '../models/PushSubscription.js';
 import RecurringTransaction from '../models/RecurringTransaction.js';
 import SavingsGoal from '../models/SavingsGoal.js';
 import Transaction from '../models/Transaction.js';
@@ -11,6 +12,7 @@ import User from '../models/User.js';
 import { requireAuth } from '../middleware/auth.js';
 import { roundMoney } from '../utils/financeHelpers.js';
 import { createRandomFunNotification, ensureDailySmartNotifications } from '../utils/notificationEngine.js';
+import { getPublicVapidKey, sendWebPushToUser } from '../utils/webPushService.js';
 
 const router = express.Router();
 router.use(requireAuth);
@@ -40,6 +42,7 @@ const profileSchema = z.object({
     .object({
       enabled: z.boolean(),
       time: z.string().max(10),
+      timezone: z.string().max(64).optional(),
     })
     .optional(),
   notificationPrefs: z
@@ -179,14 +182,78 @@ router.patch('/notifications/read', async (req, res, next) => {
   }
 });
 
+router.get('/push/public-key', (req, res) => {
+  const publicKey = getPublicVapidKey();
+  return res.json({ status: 'success', data: { publicKey, supported: Boolean(publicKey) } });
+});
+
+router.get('/push/status', async (req, res, next) => {
+  try {
+    const subscribedCount = await PushSubscription.countDocuments({ userId: req.userId });
+    return res.json({ status: 'success', data: { subscribedCount, supported: Boolean(getPublicVapidKey()) } });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.post('/push/subscribe', async (req, res, next) => {
+  try {
+    const sub = req.body?.subscription;
+    const timezone = typeof req.body?.timezone === 'string' && req.body.timezone.trim() ? req.body.timezone.trim().slice(0, 64) : 'Asia/Kolkata';
+    if (!sub?.endpoint || !sub?.keys?.p256dh || !sub?.keys?.auth) {
+      return res.status(400).json({ status: 'error', message: 'Invalid push subscription payload.' });
+    }
+    await PushSubscription.findOneAndUpdate(
+      { endpoint: String(sub.endpoint) },
+      {
+        $set: {
+          userId: req.userId,
+          endpoint: String(sub.endpoint),
+          keys: { p256dh: String(sub.keys.p256dh), auth: String(sub.keys.auth) },
+          timezone,
+          userAgent: String(req.headers['user-agent'] || '').slice(0, 300),
+        },
+      },
+      { upsert: true, new: true }
+    );
+    await User.findByIdAndUpdate(req.userId, { $set: { 'dailyReminder.timezone': timezone } });
+    const subscribedCount = await PushSubscription.countDocuments({ userId: req.userId });
+    return res.status(201).json({ status: 'success', message: 'Background push enabled on this device.', data: { subscribedCount } });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.delete('/push/subscribe', async (req, res, next) => {
+  try {
+    const endpoint = req.body?.endpoint;
+    if (endpoint) {
+      await PushSubscription.deleteOne({ userId: req.userId, endpoint: String(endpoint) });
+    } else {
+      await PushSubscription.deleteMany({ userId: req.userId });
+    }
+    const subscribedCount = await PushSubscription.countDocuments({ userId: req.userId });
+    return res.json({ status: 'success', message: 'Background push disabled.', data: { subscribedCount } });
+  } catch (err) {
+    return next(err);
+  }
+});
+
 router.post('/notifications/test', async (req, res, next) => {
   try {
     const notif = await createRandomFunNotification(req.userId);
+    const pushResult = await sendWebPushToUser(req.userId, {
+      title: `${notif.emoji || '🔔'} ${notif.title}`,
+      body: notif.message,
+      url: notif.actionUrl || '/',
+      tag: String(notif._id),
+    });
     const unreadCount = await Notification.countDocuments({ userId: req.userId, isRead: false });
     return res.status(201).json({
       status: 'success',
-      message: 'Alert sent!',
+      message: pushResult.sent > 0 ? `Alert & background push sent to ${pushResult.sent} device(s)!` : 'In-app alert sent!',
       data: notif,
+      pushSentCount: pushResult.sent,
       unreadCount,
     });
   } catch (err) {

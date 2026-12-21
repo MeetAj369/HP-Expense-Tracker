@@ -1,5 +1,5 @@
 /* HP Personal Expense Tracker — Subpath-Safe PWA Service Worker */
-const CACHE_NAME = 'hp-tracker-shell-v19';
+const CACHE_NAME = 'hp-tracker-shell-v20';
 
 function scopedUrl(rel) {
   return new URL(rel, self.registration.scope).href;
@@ -99,6 +99,34 @@ self.addEventListener('fetch', (event) => {
         })
         .catch(() => cached);
       return cached || networkFetch;
+    })
+  );
+});
+
+self.addEventListener('push', (event) => {
+  let payload = {
+    title: 'HP Personal Expense Tracker',
+    body: 'You have a new finance update.',
+    url: '/',
+    tag: `hp-push-${Date.now()}`,
+  };
+  if (event.data) {
+    try {
+      const parsed = event.data.json();
+      payload = { ...payload, ...parsed };
+    } catch {
+      payload.body = event.data.text() || payload.body;
+    }
+  }
+  event.waitUntil(
+    self.registration.showNotification(payload.title, {
+      body: payload.body,
+      icon: scopedUrl('icons/icon-192.png'),
+      badge: scopedUrl('icons/favicon-32.png'),
+      tag: payload.tag,
+      renotify: true,
+      vibrate: [120, 60, 120],
+      data: { url: payload.url || '/' },
     })
   );
 });

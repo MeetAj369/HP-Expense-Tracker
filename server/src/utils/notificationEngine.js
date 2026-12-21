@@ -4,6 +4,7 @@ import Category from '../models/Category.js';
 import Notification from '../models/Notification.js';
 import RecurringTransaction from '../models/RecurringTransaction.js';
 import Transaction from '../models/Transaction.js';
+import { sendWebPushToUser } from './webPushService.js';
 
 const CURRENCY_SYMBOLS = {
   INR: '₹',
@@ -89,7 +90,15 @@ async function createUniqueNotification(userId, payload) {
     const exists = await Notification.exists({ userId, dedupeKey: payload.dedupeKey });
     if (exists) return null;
   }
-  return Notification.create({ userId, ...payload });
+  const created = await Notification.create({ userId, ...payload });
+  // Deliver encrypted background Web Push asynchronously to closed PWAs/phones (non-blocking)
+  sendWebPushToUser(userId, {
+    title: `${created.emoji || '🔔'} ${created.title}`,
+    body: created.message || '',
+    url: created.actionUrl || '/',
+    tag: created.dedupeKey || String(created._id),
+  }).catch(() => {});
+  return created;
 }
 
 /**

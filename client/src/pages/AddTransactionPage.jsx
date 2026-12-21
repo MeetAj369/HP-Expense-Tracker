@@ -13,8 +13,23 @@ import { getCachedData, setCachedData } from '../utils/metaCache';
 import { unlockNotificationAudio } from '../utils/notify';
 import { getCurrencyMeta, toInputDate } from '../utils/format';
 import { haptic } from '../utils/haptics';
-import { parseBankSms, parseQuickEntry } from '../utils/nlpParser';
+import { parseBankSms, parseQuickEntry, suggestCategoryForText } from '../utils/nlpParser';
 import { enqueueOfflineTransaction } from '../utils/offlineQueue';
+
+const FAST_EXPENSE_STARTERS = [
+  { title: 'Chai', amount: 30 },
+  { title: 'Coffee', amount: 150 },
+  { title: 'Lunch', amount: 180 },
+  { title: 'Auto', amount: 60 },
+  { title: 'Fuel', amount: 500 },
+  { title: 'Groceries', amount: 400 },
+];
+
+const FAST_INCOME_STARTERS = [
+  { title: 'Salary', amount: 25000 },
+  { title: 'Freelance', amount: 5000 },
+  { title: 'Refund', amount: 500 },
+];
 
 export default function AddTransactionPage() {
   const { user, isOnline } = useAuth();
@@ -22,6 +37,7 @@ export default function AddTransactionPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const amountInputRef = useRef(null);
+  const titleInputRef = useRef(null);
 
   const editId = searchParams.get('id');
   const recurringId = searchParams.get('recurring');
@@ -67,6 +83,8 @@ export default function AddTransactionPage() {
   const [splits, setSplits] = useState([]);
   const [showSplits, setShowSplits] = useState(false);
   const [categoryManuallyPicked, setCategoryManuallyPicked] = useState(false);
+  const [autoSuggestCat, setAutoSuggestCat] = useState(() => localStorage.getItem('hp_auto_cat_suggest') !== '0');
+  const [matchReason, setMatchReason] = useState('');
   const [showAllCategories, setShowAllCategories] = useState(false);
   const [showAllPaymentMethods, setShowAllPaymentMethods] = useState(false);
   const [showExtras, setShowExtras] = useState(Boolean(initialQuickParam));
@@ -188,34 +206,114 @@ export default function AddTransactionPage() {
     return topSix;
   }, [filteredCategories, showAllCategories, categoryId]);
 
+  const recentHistory = useMemo(() => {
+    const dashTxs = getCachedData(cacheScope, 'dashboard_this_month')?.recentTransactions || [];
+    return Array.isArray(dashTxs) ? dashTxs : [];
+  }, [cacheScope]);
+
+  const fastFillChips = useMemo(() => {
+    if (type === 'transfer') return [];
+    const seen = new Set();
+    const chips = [];
+    for (const tx of recentHistory) {
+      if (tx.type !== type || !tx.title) continue;
+      const key = tx.title.trim().toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      chips.push({
+        title: tx.title.trim(),
+        amount: tx.amount,
+        categoryId: tx.categoryId?._id || tx.categoryId || '',
+        paymentMethodId: tx.paymentMethodId?._id || tx.paymentMethodId || '',
+      });
+      if (chips.length >= 4) break;
+    }
+    const starters = type === 'income' ? FAST_INCOME_STARTERS : FAST_EXPENSE_STARTERS;
+    for (const st of starters) {
+      if (chips.length >= 6) break;
+      if (seen.has(st.title.toLowerCase())) continue;
+      chips.push({ title: st.title, amount: st.amount, categoryId: '', paymentMethodId: '' });
+    }
+    return chips;
+  }, [recentHistory, type]);
+
   const visiblePaymentMethods = useMemo(() => {
-    const preferredOrder = ['upi', 'cash', 'debit card', 'credit card'];
+    const preferredOrder = ['upi', 'credit card upi', 'cash', 'debit card', 'credit card'];
     const sorted = [...paymentMethods].sort((a, b) => {
       const ia = preferredOrder.indexOf(a.name.toLowerCase());
       const ib = preferredOrder.indexOf(b.name.toLowerCase());
       return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
     });
-    if (showAllPaymentMethods || sorted.length <= 4) return sorted;
-    const topFour = sorted.slice(0, 4);
-    if (paymentMethodId && !topFour.some((p) => p._id === paymentMethodId)) {
+    if (showAllPaymentMethods || sorted.length <= 5) return sorted;
+    const topFive = sorted.slice(0, 5);
+    if (paymentMethodId && !topFive.some((p) => p._id === paymentMethodId)) {
       const active = sorted.find((p) => p._id === paymentMethodId);
-      if (active) return [active, ...topFour.slice(0, 3)];
+      if (active) return [active, ...topFive.slice(0, 4)];
     }
-    return topFour;
+    return topFive;
   }, [paymentMethods, showAllPaymentMethods, paymentMethodId]);
+
+  const toggleAutoSuggestCat = () => {
+    setAutoSuggestCat((prev) => {
+      const next = !prev;
+      localStorage.setItem('hp_auto_cat_suggest', next ? '1' : '0');
+      if (!next && !categoryManuallyPicked) {
+        setCategoryId('');
+        setMatchReason('');
+      }
+      haptic.light();
+      return next;
+    });
+  };
 
   const handleTitleChange = (val) => {
     setTitle(val);
-    if (type !== 'transfer' && !editId && !categoryManuallyPicked && val.trim()) {
-      const prefix = type === 'income' ? '+' : '';
-      const suggested = parseQuickEntry(`${prefix} 100 ${val}`, {
-        categories: filteredCategories,
-        paymentMethods: [],
-        accounts: [],
-      });
-      if (suggested?.categoryId) {
-        setCategoryId(suggested.categoryId);
+    if (type === 'transfer' || editId || categoryManuallyPicked || !autoSuggestCat) return;
+    if (!val.trim()) {
+      setCategoryId('');
+      setMatchReason('');
+      return;
+    }
+    const match = suggestCategoryForText(val, {
+      categories: filteredCategories,
+      history: recentHistory,
+      type,
+    });
+    if (match?.categoryId) {
+      setCategoryId(match.categoryId);
+      setMatchReason(match.source || 'keyword');
+      if (match.paymentMethodId && !paymentMethodId) {
+        setPaymentMethodId(match.paymentMethodId);
       }
+    } else {
+      setMatchReason('');
+    }
+  };
+
+  const applyFastChip = (chip) => {
+    haptic.tap();
+    setTitle(chip.title);
+    if (!amount && chip.amount) {
+      setAmount(String(chip.amount));
+    }
+    if (chip.categoryId) {
+      setCategoryId(chip.categoryId);
+      setCategoryManuallyPicked(true);
+      setMatchReason('history');
+    } else if (autoSuggestCat) {
+      const match = suggestCategoryForText(chip.title, {
+        categories: filteredCategories,
+        history: recentHistory,
+        type,
+      });
+      if (match?.categoryId) {
+        setCategoryId(match.categoryId);
+        setCategoryManuallyPicked(false);
+        setMatchReason(match.source || 'keyword');
+      }
+    }
+    if (chip.paymentMethodId) {
+      setPaymentMethodId(chip.paymentMethodId);
     }
   };
 
@@ -355,6 +453,7 @@ export default function AddTransactionPage() {
         setNote('');
         setCategoryId('');
         setCategoryManuallyPicked(false);
+        setMatchReason('');
         setReceiptDataUrl('');
         setSplits([]);
         setShowSplits(false);
@@ -516,21 +615,43 @@ export default function AddTransactionPage() {
               min="0"
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  titleInputRef.current?.focus();
+                }
+              }}
               placeholder="0"
               className="w-full bg-transparent text-2xl font-display font-bold tabular-nums focus:outline-none"
             />
           </div>
-          <div className="flex items-center gap-2 mt-2 flex-wrap">
-            {[100, 250, 500, 1000, 5000].map((val) => (
+          <div className="flex items-center gap-1.5 mt-2 flex-wrap">
+            {[50, 100, 200, 500, 1000].map((val) => (
               <button
                 key={val}
                 type="button"
-                onClick={() => setAmount(String((Number(amount) || 0) + val))}
+                onClick={() => {
+                  haptic.light();
+                  setAmount(String((Number(amount) || 0) + val));
+                }}
                 className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-zinc-100 dark:bg-zinc-800 hover:bg-emerald-500/15 hover:text-emerald-700 dark:hover:text-emerald-300 transition tabular-nums"
               >
                 +{currencyMeta.symbol}{val}
               </button>
             ))}
+            {amount && (
+              <button
+                type="button"
+                onClick={() => {
+                  haptic.light();
+                  setAmount('');
+                  amountInputRef.current?.focus();
+                }}
+                className="px-2.5 py-1 rounded-lg text-xs font-semibold text-zinc-500 hover:text-rose-500 hover:bg-rose-500/10 transition"
+              >
+                Clear
+              </button>
+            )}
           </div>
         </div>
 
@@ -540,32 +661,83 @@ export default function AddTransactionPage() {
             <label className="block text-xs font-semibold text-zinc-500 dark:text-zinc-400">
               {type === 'transfer' ? 'Transfer Note (Optional)' : type === 'income' ? 'Source / Description' : 'What was this for?'}
             </label>
-            {type !== 'transfer' && !categoryManuallyPicked && categoryId && title.trim() && (
-              <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
-                Matched: {filteredCategories.find((c) => c._id === categoryId)?.name}
+            {type !== 'transfer' && autoSuggestCat && !categoryManuallyPicked && categoryId && title.trim() && (
+              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+                <span>
+                  {matchReason === 'history' ? 'Learned' : 'Auto'}: {filteredCategories.find((c) => c._id === categoryId)?.name}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCategoryId('');
+                    setMatchReason('');
+                    setCategoryManuallyPicked(true);
+                  }}
+                  aria-label="Clear suggested category"
+                  className="hover:text-rose-500"
+                >
+                  <X className="w-3 h-3" />
+                </button>
               </span>
             )}
           </div>
           <input
+            ref={titleInputRef}
             type="text"
             value={title}
             onChange={(e) => handleTitleChange(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && Number(amount) > 0) {
+                e.preventDefault();
+                handleSubmit(e.ctrlKey || e.metaKey);
+              }
+            }}
             placeholder={
               type === 'transfer'
                 ? 'e.g. Moving money to savings'
                 : type === 'income'
                   ? 'e.g. Monthly Salary, Freelance Client'
-                  : 'e.g. Swiggy, Uber ride, Groceries'
+                  : 'e.g. Chai, Swiggy, Uber ride, Groceries'
             }
             className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
           />
+          {!editId && fastFillChips.length > 0 && (
+            <div className="flex items-center gap-1.5 mt-2 overflow-x-auto no-scrollbar pb-0.5">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 shrink-0">Fast:</span>
+              {fastFillChips.map((chip) => (
+                <button
+                  key={`${chip.title}-${chip.amount}`}
+                  type="button"
+                  onClick={() => applyFastChip(chip)}
+                  className="px-2.5 py-1 rounded-full border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 text-[11px] font-medium text-zinc-700 dark:text-zinc-200 hover:border-emerald-500/50 hover:bg-emerald-500/10 whitespace-nowrap transition shrink-0"
+                >
+                  {chip.title}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Essential Category Pills (Top 6 by default, expandable to all) */}
         {type !== 'transfer' && (
           <div>
-            <div className="flex items-center justify-between mb-2">
-              <label className="block text-xs font-semibold text-zinc-500 dark:text-zinc-400">Category</label>
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <div className="flex items-center gap-2">
+                <label className="block text-xs font-semibold text-zinc-500 dark:text-zinc-400">Category</label>
+                {!editId && (
+                  <button
+                    type="button"
+                    onClick={toggleAutoSuggestCat}
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border transition ${
+                      autoSuggestCat
+                        ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                        : 'border-zinc-200 dark:border-zinc-700 text-zinc-500'
+                    }`}
+                  >
+                    Auto: {autoSuggestCat ? 'On' : 'Off'}
+                  </button>
+                )}
+              </div>
               {filteredCategories.length > 6 && (
                 <button
                   type="button"
@@ -604,12 +776,12 @@ export default function AddTransactionPage() {
           </div>
         )}
 
-        {/* Everyday Payment Modes (Top 4 visual SVG cards, expandable to more) */}
+        {/* Everyday Payment Modes (Top 5 visual SVG cards incl. Credit Card UPI, expandable to all) */}
         {type !== 'transfer' && (
           <div>
             <div className="flex items-center justify-between mb-2">
               <label className="block text-xs font-semibold text-zinc-500 dark:text-zinc-400">Payment Mode</label>
-              {paymentMethods.length > 4 && (
+              {paymentMethods.length > 5 && (
                 <button
                   type="button"
                   onClick={() => setShowAllPaymentMethods((v) => !v)}
@@ -879,7 +1051,7 @@ export default function AddTransactionPage() {
               onClick={() => handleSubmit(true)}
               className="flex-1 py-3 rounded-2xl bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-900 dark:text-zinc-100 font-semibold text-sm transition disabled:opacity-60"
             >
-              Save &amp; add another
+              Save &amp; +Next
             </button>
           )}
           <button
